@@ -1,0 +1,17 @@
+# Ignora tudo por padrão.
+**
+
+# Inclui os arquivos necessários para construir a imagem.
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+
+# Exclui caches e configurações locais dentro de src.
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.env
+**/.env.*
