@@ -1,0 +1,5 @@
+[core]
+    remote = storage
+['remote "storage"']
+    url = s3://aline-techchallenge-fase2-dvc-2026/tech-challenge-fase2
+    region = us-east-1

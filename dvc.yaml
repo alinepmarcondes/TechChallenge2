@@ -1,0 +1,33 @@
+stages:
+  preprocess:
+    cmd: uv run --locked python -m src.prepare_data --dados data/raw/online_shoppers_intention.csv --saida data/processed
+    deps:
+      - data/raw/online_shoppers_intention.csv
+      - src/prepare_data.py
+      - src/data_loader.py
+      - src/data_validation.py
+      - src/dataset_split.py
+      - src/__init__.py
+      - pyproject.toml
+      - uv.lock
+    outs:
+      - data/processed/desenvolvimento.joblib
+      - data/processed/teste.joblib
+      - data/processed/split.json
+
+  train:
+    cmd: uv run --locked python -m src.train --dados data/processed --saida models/dvc
+    deps:
+      - data/processed/desenvolvimento.joblib
+      - data/processed/split.json
+      - src/train.py
+      - src/model_trainer.py
+      - src/preprocessing.py
+      - src/data_validation.py
+      - src/dataset_split.py
+      - src/__init__.py
+      - pyproject.toml
+      - uv.lock
+    outs:
+      - models/dvc/baseline.joblib
+      - models/dvc/metricas.json

@@ -22,8 +22,8 @@ htmlcov/
 !.env.example
 
 # Dados e artefatos locais
-/data/raw/*
-!/data/raw/.gitkeep
+# Dados originais controlados pelo DVC
+/data/raw/*.csv
 /data/processed/*
 !/data/processed/.gitkeep
 /models/*

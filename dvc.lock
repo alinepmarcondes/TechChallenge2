@@ -1,0 +1,104 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: uv run --locked python -m src.prepare_data --dados 
+      data/raw/online_shoppers_intention.csv --saida data/processed
+    deps:
+    - path: data/raw/online_shoppers_intention.csv
+      hash: md5
+      md5: cc6ec1db03b4f10f8de52c56ff48b085
+      size: 1072063
+    - path: pyproject.toml
+      hash: md5
+      md5: 52fb02166df3ec102a86498684616865
+      size: 606
+    - path: src/__init__.py
+      hash: md5
+      md5: d41d8cd98f00b204e9800998ecf8427e
+      size: 0
+    - path: src/data_loader.py
+      hash: md5
+      md5: 4d58e72ed1bbb0c86cb8a7996763763c
+      size: 554
+    - path: src/data_validation.py
+      hash: md5
+      md5: e1b32ab6be953c454d88aa688c3a0e27
+      size: 4111
+    - path: src/dataset_split.py
+      hash: md5
+      md5: 9059ed85081be4784b1f96d229fc087f
+      size: 1709
+    - path: src/prepare_data.py
+      hash: md5
+      md5: d71e289f743028e71b04672e2481687c
+      size: 2409
+    - path: uv.lock
+      hash: md5
+      md5: 856333a1db0bd2f215ebb203083f3d16
+      size: 716992
+    outs:
+    - path: data/processed/desenvolvimento.joblib
+      hash: md5
+      md5: 395c9643349b67e0fb0555775bd1f4bd
+      size: 1235227
+    - path: data/processed/split.json
+      hash: md5
+      md5: e72cd8ff64c2d2778cc941c5a942a30c
+      size: 150002
+    - path: data/processed/teste.joblib
+      hash: md5
+      md5: 186b1a531aa191d75081ac69205ca9b4
+      size: 310443
+  train:
+    cmd: uv run --locked python -m src.train --dados data/processed --saida 
+      models/dvc
+    deps:
+    - path: data/processed/desenvolvimento.joblib
+      hash: md5
+      md5: 395c9643349b67e0fb0555775bd1f4bd
+      size: 1235227
+    - path: data/processed/split.json
+      hash: md5
+      md5: e72cd8ff64c2d2778cc941c5a942a30c
+      size: 150002
+    - path: pyproject.toml
+      hash: md5
+      md5: 52fb02166df3ec102a86498684616865
+      size: 606
+    - path: src/__init__.py
+      hash: md5
+      md5: d41d8cd98f00b204e9800998ecf8427e
+      size: 0
+    - path: src/data_validation.py
+      hash: md5
+      md5: e1b32ab6be953c454d88aa688c3a0e27
+      size: 4111
+    - path: src/dataset_split.py
+      hash: md5
+      md5: 9059ed85081be4784b1f96d229fc087f
+      size: 1709
+    - path: src/model_trainer.py
+      hash: md5
+      md5: 9c56fea2c9c5502578d3cff7fe73bd43
+      size: 1728
+    - path: src/preprocessing.py
+      hash: md5
+      md5: cb264a896de5d3098340ea78a1ed6bfe
+      size: 3351
+    - path: src/train.py
+      hash: md5
+      md5: 35f591f6a0dc3e1360401b278e47f4bf
+      size: 3377
+    - path: uv.lock
+      hash: md5
+      md5: 856333a1db0bd2f215ebb203083f3d16
+      size: 716992
+    outs:
+    - path: models/dvc/baseline.joblib
+      hash: md5
+      md5: 9dd474e6d4261a00806c0664538cd7e2
+      size: 7754
+    - path: models/dvc/metricas.json
+      hash: md5
+      md5: 02f9bfc9193ad3b9bc5ab6cc9dc384bc
+      size: 1573
