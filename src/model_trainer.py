@@ -1,6 +1,7 @@
 """Treina e avalia o baseline de compra por sessão."""
 
 import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -20,13 +21,27 @@ LIMIAR = 0.50
 
 
 def treinar_baseline(
-    X: pd.DataFrame, y: pd.Series, *, semente: int = SEMENTE
+    X: pd.DataFrame,
+    y: pd.Series,
+    *,
+    semente: int = SEMENTE,
+    modelo: str = "logistic_regression",
 ) -> Pipeline:
     """Ajusta o pré-processamento e a regressão logística juntos."""
-    pipeline = Pipeline([
-        ("preprocessamento", criar_preprocessador()),
-        ("modelo", LogisticRegression(max_iter=1000, random_state=semente)),
-    ])
+    estimadores = {
+        "logistic_regression": LogisticRegression(max_iter=1000, random_state=semente),
+        "random_forest": RandomForestClassifier(
+            n_estimators=200, min_samples_leaf=2, random_state=semente, n_jobs=1
+        ),
+    }
+    if modelo not in estimadores:
+        raise ValueError(f"Modelo desconhecido: {modelo}")
+    pipeline = Pipeline(
+        [
+            ("preprocessamento", criar_preprocessador()),
+            ("modelo", estimadores[modelo]),
+        ]
+    )
     return pipeline.fit(X, y)
 
 

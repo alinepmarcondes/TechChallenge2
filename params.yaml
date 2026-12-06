@@ -1,0 +1,2 @@
+train:
+  modelo: logistic_regression

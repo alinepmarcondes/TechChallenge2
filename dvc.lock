@@ -10,8 +10,8 @@ stages:
       size: 1072063
     - path: pyproject.toml
       hash: md5
-      md5: 52fb02166df3ec102a86498684616865
-      size: 606
+      md5: adf72ef2a6ad596c27d262adb7297760
+      size: 626
     - path: src/__init__.py
       hash: md5
       md5: d41d8cd98f00b204e9800998ecf8427e
@@ -34,37 +34,37 @@ stages:
       size: 2409
     - path: uv.lock
       hash: md5
-      md5: 856333a1db0bd2f215ebb203083f3d16
-      size: 716992
+      md5: 96c1bf5cbe4418fbf20a985d51a1cfa5
+      size: 820352
     outs:
     - path: data/processed/desenvolvimento.joblib
       hash: md5
-      md5: 395c9643349b67e0fb0555775bd1f4bd
-      size: 1235227
+      md5: bd5ea146e90c6139a7b881e476230b67
+      size: 1541675
     - path: data/processed/split.json
       hash: md5
       md5: e72cd8ff64c2d2778cc941c5a942a30c
       size: 150002
     - path: data/processed/teste.joblib
       hash: md5
-      md5: 186b1a531aa191d75081ac69205ca9b4
-      size: 310443
+      md5: b8b693e1aba2b142b959063c93284dd8
+      size: 387051
   train:
     cmd: uv run --locked python -m src.train --dados data/processed --saida 
-      models/dvc
+      models/dvc --modelo logistic_regression --mlflow
     deps:
     - path: data/processed/desenvolvimento.joblib
       hash: md5
-      md5: 395c9643349b67e0fb0555775bd1f4bd
-      size: 1235227
+      md5: bd5ea146e90c6139a7b881e476230b67
+      size: 1541675
     - path: data/processed/split.json
       hash: md5
       md5: e72cd8ff64c2d2778cc941c5a942a30c
       size: 150002
     - path: pyproject.toml
       hash: md5
-      md5: 52fb02166df3ec102a86498684616865
-      size: 606
+      md5: adf72ef2a6ad596c27d262adb7297760
+      size: 626
     - path: src/__init__.py
       hash: md5
       md5: d41d8cd98f00b204e9800998ecf8427e
@@ -79,20 +79,27 @@ stages:
       size: 1709
     - path: src/model_trainer.py
       hash: md5
-      md5: 9c56fea2c9c5502578d3cff7fe73bd43
-      size: 1728
+      md5: 06d46d7b9d5d2701dfda1428fa545f19
+      size: 2171
     - path: src/preprocessing.py
       hash: md5
       md5: cb264a896de5d3098340ea78a1ed6bfe
       size: 3351
+    - path: src/tracking.py
+      hash: md5
+      md5: b6e131314f56ee3d75e873870ea5d5ac
+      size: 4511
     - path: src/train.py
       hash: md5
-      md5: 35f591f6a0dc3e1360401b278e47f4bf
-      size: 3377
+      md5: adac31a7d2f2d8e4935c7a071de153ee
+      size: 5042
     - path: uv.lock
       hash: md5
-      md5: 856333a1db0bd2f215ebb203083f3d16
-      size: 716992
+      md5: 96c1bf5cbe4418fbf20a985d51a1cfa5
+      size: 820352
+    params:
+      params.yaml:
+        train.modelo: logistic_regression
     outs:
     - path: models/dvc/baseline.joblib
       hash: md5
@@ -100,5 +107,5 @@ stages:
       size: 7754
     - path: models/dvc/metricas.json
       hash: md5
-      md5: 02f9bfc9193ad3b9bc5ab6cc9dc384bc
-      size: 1573
+      md5: 6a030c6bf0703746f1a405186c3cda62
+      size: 1827
