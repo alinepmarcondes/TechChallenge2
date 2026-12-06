@@ -29,6 +29,10 @@ htmlcov/
 /models/*
 !/models/.gitkeep
 
+/mlflow-data/
+/mlruns/
+/results/comparacao/*/
+
 # Arquivos temporários e logs
 *.log
 *.tmp
