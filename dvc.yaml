@@ -16,11 +16,14 @@ stages:
       - data/processed/split.json
 
   train:
-    cmd: uv run --locked python -m src.train --dados data/processed --saida models/dvc
+    params:
+      - train.modelo
+    cmd: uv run --locked python -m src.train --dados data/processed --saida models/dvc --modelo ${train.modelo} --mlflow
     deps:
       - data/processed/desenvolvimento.joblib
       - data/processed/split.json
       - src/train.py
+      - src/tracking.py
       - src/model_trainer.py
       - src/preprocessing.py
       - src/data_validation.py
