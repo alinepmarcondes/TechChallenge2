@@ -248,6 +248,8 @@ uv run dvc pull
 
 O .dvc/config versionado contém o endereço do remoto. O .dvc/config.local contém a seleção do perfil local e permanece fora do Git.
 
+A recuperação do snapshot final foi validada em um clone limpo, sem cache local: `uv run --locked dvc pull` recuperou os seis artefatos declarados no `dvc.lock`, e `uv run --locked dvc status` confirmou que os dados e pipelines estão atualizados.
+
 As [instruções de reprodução](#como-reproduzir-o-projeto) permitem executar o projeto sem acesso ao bucket.
 
 ### Estágios
