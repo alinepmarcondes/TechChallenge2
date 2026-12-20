@@ -2,18 +2,36 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 csv=data/raw/online_shoppers_intention.csv
-test -s "$csv" || { echo "Recupere o CSV com uv run --locked dvc pull $csv.dvc"; exit 1; }
+docker compose version >/dev/null
+docker info >/dev/null
+case "${1:-}" in
+  --uci)
+    export COMPOSE_PROJECT_NAME=aline-avaliador MLFLOW_HOST_PORT=15000
+    entradas=()
+    ;;
+  "")
+    export COMPOSE_PROJECT_NAME=aline-techchallenge2 MLFLOW_HOST_PORT=5000
+    test -s "$csv" || { echo "Use bash scripts/reproduzir_projeto.sh para baixar da UCI."; exit 1; }
+    entradas=("$csv" .dvc/config)
+    ;;
+  *) echo "Uso: bash scripts/validar_integracao.sh [--uci]" >&2; exit 2 ;;
+esac
 work=$(mktemp -d /tmp/aline-pipeline.XXXXXXXX)
 echo "Execução isolada em $work"
 # Copia apenas entradas do pipeline, sem o cache, credenciais ou resultados locais.
 tar -cf - Dockerfile .dockerignore compose.yaml pyproject.toml uv.lock dvc.lock dvc.yaml \
-  params.yaml .dvc/config .dvcignore "$csv" "$csv.dvc" src/*.py tests/*.py | tar -xf - -C "$work"
+  params.yaml .dvcignore "$csv.dvc" scripts/baixar_dataset.py src/*.py tests/*.py ${entradas[@]+"${entradas[@]}"} | tar -xf - -C "$work"
 cd "$work"
-git init -q
-export COMPOSE_PROJECT_NAME=aline-techchallenge2
+mkdir -p .dvc
+touch .dvc/config
 compose() { docker compose -f compose.yaml "$@"; }
 pipeline() { compose run --rm -T --no-deps pipeline "$@"; }
 compose build pipeline mlflow
+pipeline git init -q
+if [[ "${1:-}" == --uci ]]; then
+    echo "Recuperando o dataset da UCI..."
+    pipeline python scripts/baixar_dataset.py
+fi
 compose up -d --wait mlflow
 pipeline dvc repro
 cp models/dvc/metricas.json primeira-run.json
@@ -50,3 +68,5 @@ print("Run DVC", run.info.run_id, "AP", run.data.metrics["cv_ap_media"])
 print("Champion recuperado após recriar o servidor", prob[:, 1])
 PY
 pipeline python -m pytest -q
+echo "Validação concluída. MLflow em http://127.0.0.1:$MLFLOW_HOST_PORT"
+echo "Resultados em $work/results"

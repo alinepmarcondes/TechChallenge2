@@ -4,6 +4,43 @@ Projeto acadêmico de classificação binária para estimar a probabilidade de u
 
 O projeto aplica práticas de Engenharia de Machine Learning com código modular, ambiente gerenciado por uv, container Docker, versionamento de dados e pipeline com DVC, rastreamento de experimentos e registro de modelos com MLflow.
 
+## Reprodução pelo avaliador
+
+Na raiz do clone, com Git, Bash, Docker em execução, Docker Compose v2 ou superior, internet e a porta local 15000 livre, execute um único comando.
+
+```bash
+bash scripts/reproduzir_projeto.sh
+```
+
+O script usa Python, uv, DVC e MLflow dentro dos containers. Dispensa instalações locais dessas ferramentas, contas AWS ou Kaggle e arquivos de credenciais. A primeira execução pode levar alguns minutos para baixar as imagens e dependências.
+
+1. O script prepara uma pasta temporária com o código e os metadados do DVC, sem o remoto S3, os resultados do clone ou o cache local.
+2. O container baixa o [ZIP público da UCI](https://archive.ics.uci.edu/static/public/468/online+shoppers+purchasing+intention+dataset.zip) e verifica o SHA-256 do CSV antes de gravá-lo. Se o conteúdo mudar, a execução para antes do treinamento.
+3. O DVC prepara as partições e treina o modelo. Uma segunda execução verifica o reaproveitamento do cache. O conjunto de teste permanece reservado.
+4. Os candidatos usam os mesmos folds. O MLflow registra o vencedor, o script recria o servidor e testa cinco previsões com o alias `champion`. Por fim, executa o pytest.
+
+### Como conferir o resultado
+
+Abra [MLflow do avaliador](http://127.0.0.1:15000). Em **Experiments → online-shoppers**, confira as três execuções do treinamento DVC e da comparação. Em **Models → online-shoppers-purchase**, verifique o alias `champion`. Na referência Docker, o Random Forest obteve AP média de 0,3728 e a regressão logística, 0,3198.
+
+Na pasta temporária indicada no início, consulte `results/comparacao/comparacao.csv`, `results/registro_modelo.json` e `models/dvc/metricas.json`. Copie os arquivos de interesse antes de o sistema limpar a pasta temporária. O clone permanece intacto. O volume `aline-avaliador_mlflow_data` preserva o histórico entre execuções. Cada repetição cria novas runs e uma nova versão do vencedor.
+
+Para interromper o servidor e manter o histórico, rode na raiz do clone:
+
+```bash
+docker compose -p aline-avaliador stop mlflow
+```
+
+Se a porta 15000 estiver ocupada, libere-a antes de repetir. Se a UCI estiver indisponível, tente novamente mais tarde. Em caso de divergência no hash, investigue a origem antes de mudar a referência.
+
+### Por que usar a UCI na avaliação?
+
+O laboratório educacional usa credenciais temporárias e o bucket é privado. A UCI fornece o mesmo CSV, byte a byte, com uma URL pública e licença de redistribuição. A verificação de integridade fixa a versão usada nos experimentos. O professor pode acompanhar o treinamento desde o dado bruto e gerar um histórico próprio no MLflow, mesmo depois do encerramento do laboratório. Os identificadores das execuções serão novos. O S3 continua disponível para a equipe de desenvolvimento recuperar os artefatos versionados.
+
+### Evidência de reprodução
+
+Em um clone local limpo, sem credenciais AWS, CSV, cache DVC ou volume MLflow prévio do avaliador, o comando passou nos 62 testes. O CSV, as partições, o split e o Random Forest coincidiram byte a byte com a referência Docker. As métricas dos cinco folds coincidiram nos dois candidatos. O servidor foi recriado e o modelo registrado gerou previsões para cinco sessões. Essa verificação preservou o conjunto de teste final.
+
 ## Estado atual
 
 | Componente | Situação |
@@ -17,13 +54,15 @@ O projeto aplica práticas de Engenharia de Machine Learning com código modular
 | MLflow Tracking e comparação de candidatos | Executados |
 | Model Registry | Random Forest registrado, versão 1, alias champion |
 | Integração de Docker, DVC e MLflow | Validada com CSV local, cache vazio e persistência do Registry |
-| Acesso do avaliador ao remoto e aos registros MLflow | Estratégia de disponibilização pendente |
+| Reprodução pelo avaliador | Download público verificado e MLflow local via Docker Compose |
 | Avaliação final no conjunto de teste | Pendente |
 | Vídeo STAR e revisão final da entrega | Pendentes |
 
 ## Dataset e problema
 
-**Online Shoppers Purchasing Intention Dataset**, obtido via Kaggle. A versão utilizada é a 1, baixada em 07 de novembro de 2026. 
+**Online Shoppers Purchasing Intention Dataset**, obtido via Kaggle. A versão utilizada é a 1, baixada em 07 de novembro de 2026.
+
+Fonte pública equivalente, sem alterações no CSV: Sakar, C. e Kastro, Y. (2018). [Online Shoppers Purchasing Intention Dataset](https://doi.org/10.24432/C5F88Q). UCI Machine Learning Repository. [Licença CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Página do dataset](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset).
 
 Cada linha representa uma sessão de navegação. O target é Revenue, convertido para 0/1.
 
@@ -131,6 +170,9 @@ O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente defini
 | src/compare_models.py | Comparação dos candidatos nos mesmos folds |
 | src/register_model.py | Seleção pela AP média e registro com alias |
 | tests/ | Testes dos módulos e da integração |
+| scripts/reproduzir_projeto.sh | Entrada para avaliação com dados públicos |
+| scripts/baixar_dataset.py | Download da UCI e verificação SHA-256 |
+| scripts/validar_integracao.sh | Pipeline Docker, DVC, MLflow e testes |
 | scripts/validar_docker.sh | Build, treinamento em container e verificação de persistência |
 | dvc.yaml e dvc.lock | Definição e estado versionado do pipeline |
 | params.yaml | Escolha do algoritmo no estágio de treinamento |
@@ -140,7 +182,7 @@ O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente defini
 
 A documentação de execução e as decisões principais estão centralizadas neste README.
 
-## Ambiente e instalação
+## Ambiente de desenvolvimento local
 
 Pré-requisitos:
 
@@ -181,7 +223,7 @@ export MLFLOW_EXPERIMENT_NAME=online-shoppers
 
 O .env.example serve como referência de configuração. A implementação de tracking descrita aqui utiliza o ambiente do processo. A criação de um arquivo .env, por si só, exige um carregador para disponibilizar seus valores ao Python.
 
-Credenciais AWS permanecem no arquivo local ~/.aws/credentials e são usadas pelo DVC. Elas não devem ser commitadas nem incorporadas à imagem Docker.
+Credenciais AWS permanecem no arquivo local ~/.aws/credentials-aline e são usadas pelo DVC. Elas não devem ser commitadas nem incorporadas à imagem Docker.
 
 ## DVC e armazenamento S3
 
@@ -191,14 +233,14 @@ O remoto padrão storage utiliza:
 s3://aline-techchallenge-fase2-dvc-2026/tech-challenge-fase2
 ```
 
-A região configurada é us-east-1. O perfil AWS utilizado localmente é default.
+A região configurada é us-east-1. O exemplo usa o perfil isolado `aline-academy`.
 
 ### Autenticação e recuperação
 
-No Learner Lab, inicie a sessão e obtenha as credenciais em AWS Details → AWS CLI → Show. Configure localmente:
+No Learner Lab, inicie a sessão e obtenha as credenciais em AWS Details → AWS CLI → Show. Configure o arquivo `~/.aws/credentials-aline`:
 
 ```ini
-[default]
+[aline-academy]
 aws_access_key_id=VALOR_DO_LABORATORIO
 aws_secret_access_key=VALOR_DO_LABORATORIO
 aws_session_token=VALOR_DO_LABORATORIO
@@ -210,15 +252,15 @@ Em um clone novo:
 
 ```bash
 uv sync --locked
-uv run dvc remote modify --local storage profile default
+export AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials-aline"
+export AWS_CONFIG_FILE="$HOME/.aws/config-aline"
+uv run dvc remote modify --local storage profile aline-academy
 uv run dvc pull
 ```
 
 O .dvc/config versionado contém o endereço do remoto. O .dvc/config.local contém a seleção do perfil local e permanece fora do Git.
 
-**Acesso para avaliação:** o bucket atual é privado e exige autorização de leitura na conta do laboratório. A estratégia para permitir a recuperação pelo avaliador está pendente. O clone do repositório sozinho não concede acesso ao S3.
-
-Como alternativa de preparação local, obtenha a mesma versão do CSV público e confira seu hash antes de reproduzir o pipeline. O link exato do dataset ainda precisa ser documentado.
+Para reproduzir sem acesso ao bucket, siga a seção [Reprodução pelo avaliador](#reprodução-pelo-avaliador).
 
 ### Estágios
 
@@ -438,7 +480,7 @@ O Ruff verifica complexidade ciclomática com limite 10 por função, imports, p
 
 O teste MLflow usa SQLite temporário e dados sintéticos. Verifica runs, folds compartilhados, seleção, alias e inferência pelo Registry, além da compatibilidade da chamada de treinamento sem servidor.
 
-## Reproduzir em outro clone
+## Recuperação em outro clone com acesso autorizado ao S3
 
 1. Instale o ambiente com uv sync --locked.
 2. Configure autorização válida para o remoto e execute dvc pull.
@@ -449,8 +491,6 @@ O teste MLflow usa SQLite temporário e dados sintéticos. Verifica runs, folds 
 7. Execute a suíte de testes e a validação Docker.
 
 O dvc pull recupera somente os artefatos acompanhados pelo DVC. O banco e os artefatos do servidor MLflow local exigem preservação própria ou novas execuções para reconstruir o histórico.
-
-O acesso independente do avaliador ao bucket privado e a disponibilização das evidências do MLflow serão definidos antes da entrega.
 
 ## Versionamento e decisões
 
@@ -480,4 +520,4 @@ Os atributos resumem informações acumuladas ao longo da sessão. Uma aplicaç�
 
 A escolha foi feita entre dois candidatos com configurações iniciais. A utilidade de negócio depende da ação associada à previsão e dos custos dos erros. Os resultados apresentados correspondem à validação cruzada no desenvolvimento.
 
-Antes da entrega, concluir a avaliação final, definir a recuperação dos dados pelo avaliador, documentar a origem exata do dataset e acrescentar o link do vídeo STAR de até cinco minutos.
+Antes da entrega, concluir a avaliação final, confirmar a URL original do Kaggle e acrescentar o link do vídeo STAR de até cinco minutos.
