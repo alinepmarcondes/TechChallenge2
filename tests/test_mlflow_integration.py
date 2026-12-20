@@ -8,6 +8,7 @@ import mlflow.pyfunc
 import numpy as np
 import pandas as pd
 from mlflow import MlflowClient
+
 from src.compare_models import comparar
 from src.dataset_split import ORDEM_EDA
 from src.register_model import registrar

@@ -51,7 +51,7 @@ stages:
       size: 387051
   train:
     cmd: uv run --locked python -m src.train --dados data/processed --saida 
-      models/dvc --modelo logistic_regression --mlflow
+      models/dvc --modelo random_forest --mlflow
     deps:
     - path: data/processed/desenvolvimento.joblib
       hash: md5
@@ -99,13 +99,13 @@ stages:
       size: 820352
     params:
       params.yaml:
-        train.modelo: logistic_regression
+        train.modelo: random_forest
     outs:
     - path: models/dvc/baseline.joblib
       hash: md5
-      md5: 9dd474e6d4261a00806c0664538cd7e2
-      size: 7754
+      md5: c13e349345edb9527f1ecb17f207171d
+      size: 31614267
     - path: models/dvc/metricas.json
       hash: md5
-      md5: 6a030c6bf0703746f1a405186c3cda62
-      size: 1827
+      md5: 90833e411fcc81b8eee2ec31d11ba4c4
+      size: 1997

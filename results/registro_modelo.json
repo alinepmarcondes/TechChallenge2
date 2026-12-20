@@ -3,8 +3,8 @@
   "versao": "1",
   "alias": "champion",
   "modelo": "random_forest",
-  "run_id": "38046fa6298347a48757f37c8f27d28d",
-  "model_uri": "models:/m-219a6cfdb4c142f78dc222a2f366e5b6",
+  "run_id": "29c13dcef32745c892a93cb4680bb691",
+  "model_uri": "models:/m-9cfcce8083da4639bc4e52e336df348d",
   "cv_ap_media": 0.37284091373556894,
   "dataset_sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9"
 }

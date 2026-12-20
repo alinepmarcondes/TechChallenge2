@@ -1,2 +1,2 @@
 train:
-  modelo: logistic_regression
+  modelo: random_forest
