@@ -52,9 +52,7 @@ def test_descartar_target_e_pagevalues(dados_validos: pd.DataFrame) -> None:
     alterado["PageValues"] = 999999.0
 
     resultado = como_array(preprocessador.transform(alterado))
-    sem_colunas = como_array(
-        preprocessador.transform(dados_validos[COLUNAS_ATRIBUTOS])
-    )
+    sem_colunas = como_array(preprocessador.transform(dados_validos[COLUNAS_ATRIBUTOS]))
 
     np.testing.assert_allclose(resultado, esperado)
     np.testing.assert_allclose(sem_colunas, esperado)

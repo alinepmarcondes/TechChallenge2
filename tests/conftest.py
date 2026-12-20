@@ -28,4 +28,4 @@ def dados_validos() -> pd.DataFrame:
             "PageValues": [0.0, 20.0, 0.0],
             "Revenue": [False, True, False],
         }
-    )   
+    )

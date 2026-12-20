@@ -9,10 +9,22 @@ SEMENTE = 42
 FRACAO_TESTE = 0.20
 # A ordem afeta os hashes e deve acompanhar o notebook de EDA.
 ORDEM_EDA = (
-    "Administrative", "Informational", "ProductRelated",
-    "Administrative_Duration", "Informational_Duration", "ProductRelated_Duration",
-    "BounceRates", "ExitRates", "SpecialDay", "Month", "OperatingSystems",
-    "Browser", "Region", "TrafficType", "VisitorType", "Weekend",
+    "Administrative",
+    "Informational",
+    "ProductRelated",
+    "Administrative_Duration",
+    "Informational_Duration",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates",
+    "SpecialDay",
+    "Month",
+    "OperatingSystems",
+    "Browser",
+    "Region",
+    "TrafficType",
+    "VisitorType",
+    "Weekend",
 )
 
 
