@@ -1,0 +1,33 @@
+{
+  "modelo": "random_forest",
+  "limiar": 0.5,
+  "dataset_sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9",
+  "sha256": {
+    "models/dvc/baseline.joblib": "afdb32d96506f1e4e962503db2df0d8df792ca6038c7919e8eb9323657870bdc",
+    "data/processed/teste.joblib": "b3395acfdd5bf5f0eaf864e56c4b88806e44d0b07ace351ea7908b11c279f958",
+    "data/processed/split.json": "29031dada74c8c3650f4885ceb548b3e7458cbeb4303b46afcf04dfec3b153e8"
+  },
+  "teste": {
+    "sessoes": 2466,
+    "compras": 381
+  },
+  "metricas_teste": {
+    "average_precision": 0.3809923265077967,
+    "referencia_ap_constante": 0.15450121654501217,
+    "roc_auc": 0.7869055936353279,
+    "precision": 0.5789473684210527,
+    "recall": 0.05774278215223097,
+    "f1": 0.10501193317422435,
+    "accuracy": 0.8479318734793188,
+    "matriz_confusao": [
+      [
+        2069,
+        16
+      ],
+      [
+        359,
+        22
+      ]
+    ]
+  }
+}
