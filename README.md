@@ -1,70 +1,68 @@
 # Tech Challenge — Fase 2
 
-Projeto acadêmico de classificação binária para estimar a probabilidade de uma sessão de navegação em um e-commerce resultar em compra.
+O projeto investiga se os dados de navegação de uma sessão de e-commerce permitem estimar a probabilidade de compra. A análise compara regressão logística e Random Forest nas mesmas partições de dados.
 
-O projeto aplica práticas de Engenharia de Machine Learning com código modular, ambiente gerenciado por uv, container Docker, versionamento de dados e pipeline com DVC, rastreamento de experimentos e registro de modelos com MLflow.
+O **Random Forest** obteve a maior Average Precision (AP) na validação cruzada, com média de **0,3728**. No [teste final](#avaliação-final), a AP foi de **0,3810**. Com o limiar de 0,50, o modelo identificou 22 das 381 compras.
 
-## Reprodução pelo avaliador
+O DVC versiona os dados e organiza o pipeline, o MLflow registra os experimentos e o modelo escolhido, e o Docker Compose permite reproduzir o ambiente.
 
-Na raiz do clone, com Git, Bash, Docker em execução, Docker Compose v2 ou superior, internet e a porta local 15000 livre, execute um único comando.
+## Como reproduzir o projeto
+
+A execução requer Git, Bash, Docker em execução, Docker Compose v2 ou superior, acesso à internet e a porta 15000 livre. Os comandos abaixo são alternativas e devem ser executados na raiz do repositório.
+
+**Para treinar e comparar os modelos:**
 
 ```bash
 bash scripts/reproduzir_projeto.sh
 ```
 
-O script usa Python, uv, DVC e MLflow dentro dos containers. Dispensa instalações locais dessas ferramentas, contas AWS ou Kaggle e arquivos de credenciais. A primeira execução pode levar alguns minutos para baixar as imagens e dependências.
+**Para incluir a avaliação no conjunto de teste:**
+
+```bash
+bash scripts/reproduzir_projeto.sh --avaliar-final
+```
+
+As duas opções executam Python, uv, DVC e MLflow nos containers. A reprodução dispensa contas na AWS e no Kaggle. A primeira execução pode levar alguns minutos para baixar as imagens e as dependências.
+
+### Etapas da execução
 
 1. O script prepara uma pasta temporária com o código e os metadados do DVC, sem o remoto S3, os resultados do clone ou o cache local.
 2. O container baixa o [ZIP público da UCI](https://archive.ics.uci.edu/static/public/468/online+shoppers+purchasing+intention+dataset.zip) e verifica o SHA-256 do CSV antes de gravá-lo. Se o conteúdo mudar, a execução para antes do treinamento.
-3. O DVC prepara as partições e treina o modelo. Uma segunda execução verifica o reaproveitamento do cache. O conjunto de teste permanece reservado.
-4. Os candidatos usam os mesmos folds. O MLflow registra o vencedor, o script recria o servidor e testa cinco previsões com o alias `champion`. Por fim, executa o pytest.
+3. O DVC prepara as partições, treina o modelo e repete o pipeline para verificar o uso do cache.
+4. O script compara os dois modelos nos mesmos folds, registra o vencedor no MLflow e recria o servidor. Em seguida, recupera o modelo pelo alias `champion`, faz cinco previsões e executa os testes automatizados.
+5. Com `--avaliar-final`, o script também aplica o modelo selecionado ao conjunto de teste e salva as métricas em `results/avaliacao_final.json`.
 
 ### Como conferir o resultado
 
-Abra [MLflow do avaliador](http://127.0.0.1:15000). Em **Experiments → online-shoppers**, confira as três execuções do treinamento DVC e da comparação. Em **Models → online-shoppers-purchase**, verifique o alias `champion`. Na referência Docker, o Random Forest obteve AP média de 0,3728 e a regressão logística, 0,3198.
+Os resultados ficam disponíveis no [MLflow](http://127.0.0.1:15000), em **Experiments → online-shoppers**. Cada execução do script gera um treino pelo DVC e dois treinos para a comparação. A opção `--avaliar-final` acrescenta a execução `avaliacao_final`. Em **Models → online-shoppers-purchase**, o alias `champion` identifica a versão selecionada.
 
-Na pasta temporária indicada no início, consulte `results/comparacao/comparacao.csv`, `results/registro_modelo.json` e `models/dvc/metricas.json`. Copie os arquivos de interesse antes de o sistema limpar a pasta temporária. O clone permanece intacto. O volume `aline-avaliador_mlflow_data` preserva o histórico entre execuções. Cada repetição cria novas runs e uma nova versão do vencedor.
+O terminal mostra o caminho da pasta temporária onde ficam os resultados. Os seguintes arquivos do repositório contêm os resultados de referência:
 
-Para interromper o servidor e manter o histórico, rode na raiz do clone:
+- [Comparação dos modelos](results/comparacao/comparacao.csv)
+- [Registro do modelo escolhido](results/registro_modelo.json)
+- [Métricas do teste final](results/avaliacao_final.json)
+
+O script preserva os arquivos do repositório. O volume `aline-avaliador_mlflow_data` mantém o histórico do MLflow entre execuções. Cada novo registro cria uma versão do modelo.
+
+O comando abaixo interrompe o servidor e mantém o histórico:
 
 ```bash
 docker compose -p aline-avaliador stop mlflow
 ```
 
-Se a porta 15000 estiver ocupada, libere-a antes de repetir. Se a UCI estiver indisponível, tente novamente mais tarde. Em caso de divergência no hash, investigue a origem antes de mudar a referência.
+### Origem dos dados e reprodutibilidade
 
-### Por que usar a UCI na avaliação?
+O projeto utiliza o download público da UCI porque o bucket S3 do AWS Academy é privado e as credenciais do laboratório expiram. O CSV da UCI é idêntico ao utilizado no desenvolvimento. O script confere o SHA-256 antes do treino e interrompe a execução se o arquivo for diferente.
 
-O laboratório educacional usa credenciais temporárias e o bucket é privado. A UCI fornece o mesmo CSV, byte a byte, com uma URL pública e licença de redistribuição. A verificação de integridade fixa a versão usada nos experimentos. O professor pode acompanhar o treinamento desde o dado bruto e gerar um histórico próprio no MLflow, mesmo depois do encerramento do laboratório. Os identificadores das execuções serão novos. O S3 continua disponível para a equipe de desenvolvimento recuperar os artefatos versionados.
+A validação do fluxo com `--avaliar-final` ocorreu em um clone limpo, sem credenciais AWS, dados locais, cache do DVC ou histórico do MLflow. Os 64 testes passaram. As partições, o modelo Random Forest e o relatório final foram idênticos aos da execução de referência no Docker. As métricas de cada fold também coincidiram para os dois modelos.
 
-### Evidência de reprodução
+## Dados
 
-Em um clone local limpo, sem credenciais AWS, CSV, cache DVC ou volume MLflow prévio do avaliador, o comando passou nos 62 testes. O CSV, as partições, o split e o Random Forest coincidiram byte a byte com a referência Docker. As métricas dos cinco folds coincidiram nos dois candidatos. O servidor foi recriado e o modelo registrado gerou previsões para cinco sessões. Essa verificação preservou o conjunto de teste final.
+O estudo utiliza a versão 1 do **Online Shoppers Purchasing Intention Dataset**, obtida pelo Kaggle em 7 de novembro de 2026. O CSV da [versão 1 publicada por Akash Patel](https://www.kaggle.com/datasets/imakash3011/online-shoppers-purchasing-intention-dataset/versions/1) e o da [UCI](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset) têm o mesmo SHA-256 do arquivo usado no projeto.
 
-## Estado atual
+**Referência bibliográfica** — Sakar, C. e Kastro, Y. (2018). [Online Shoppers Purchasing Intention Dataset](https://doi.org/10.24432/C5F88Q). UCI Machine Learning Repository. [Licença CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-| Componente | Situação |
-|---|---|
-| EDA, target e estratégia de avaliação | Implementados |
-| Ingestão, validação e pré-processamento | Implementados |
-| Treinamento modular, CLI e testes | Implementados |
-| Docker e validação de persistência de artefatos | Execução validada |
-| Dataset e artefatos no DVC com remoto S3 | Envio e sincronização validados |
-| Pipeline DVC de preparação e treinamento | Implementado |
-| MLflow Tracking e comparação de candidatos | Executados |
-| Model Registry | Random Forest registrado, versão 1, alias champion |
-| Integração de Docker, DVC e MLflow | Validada com CSV local, cache vazio e persistência do Registry |
-| Reprodução pelo avaliador | Download público verificado e MLflow local via Docker Compose |
-| Avaliação final no conjunto de teste | Pendente |
-| Vídeo STAR e revisão final da entrega | Pendentes |
-
-## Dataset e problema
-
-**Online Shoppers Purchasing Intention Dataset**, obtido via Kaggle. A versão utilizada é a 1, baixada em 07 de novembro de 2026.
-
-Fonte pública equivalente, sem alterações no CSV: Sakar, C. e Kastro, Y. (2018). [Online Shoppers Purchasing Intention Dataset](https://doi.org/10.24432/C5F88Q). UCI Machine Learning Repository. [Licença CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Página do dataset](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset).
-
-Cada linha representa uma sessão de navegação. O target é Revenue, convertido para 0/1.
+Cada linha representa uma sessão. A variável-alvo `Revenue` indica se houve compra (1) ou não (0).
 
 | Classe | Significado | Sessões | Proporção |
 |---|---|---:|---:|
@@ -72,15 +70,13 @@ Cada linha representa uma sessão de navegação. O target é Revenue, convertid
 | 1 | Com compra | 1.908 | 15,47% |
 | Total | Sessões | 12.330 | 100% |
 
-Revenue indica a ocorrência de compra. O objetivo é prever essa ocorrência a partir dos atributos de navegação e contexto.
-
-O CSV original deve estar em:
+O pipeline espera o CSV neste caminho:
 
 ```text
 data/raw/online_shoppers_intention.csv
 ```
 
-SHA-256 observado na execução de referência:
+SHA-256 do CSV usado no projeto:
 
 ```text
 b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9
@@ -92,14 +88,11 @@ Para conferir uma cópia do arquivo no Linux:
 sha256sum data/raw/online_shoppers_intention.csv
 ```
 
-### Diagnóstico do EDA
+### Análise exploratória
 
-- Ausências nos atributos selecionados para o baseline — 0.
-- Perfis de atributos repetidos — 76 grupos.
-- Perfis idênticos com resultados de compra divergentes — 0.
-- Valores inválidos identificados nos atributos do baseline — nenhum.
+A análise exploratória identificou 76 grupos de sessões com os mesmos valores nos atributos selecionados. Dentro de cada grupo, todas as sessões tiveram o mesmo desfecho de compra. Os atributos selecionados não apresentaram valores ausentes ou inválidos.
 
-As sessões foram preservadas. Os perfis idênticos ficam na mesma partição, tanto no split de desenvolvimento/teste quanto na validação cruzada.
+A divisão preservou todas as sessões e manteve os perfis idênticos na mesma partição. Essa regra se aplica tanto à separação entre desenvolvimento e teste quanto à validação cruzada.
 
 ### Atributos e pré-processamento
 
@@ -115,24 +108,20 @@ Os códigos numéricos de navegador, região, sistema operacional e tráfego sã
 
 O pré-processador do Scikit-Learn aplica imputação, escala das numéricas, codificação das categóricas e conversão booleana. Ele integra o Pipeline do estimador e é ajustado somente nos dados de treino de cada fold.
 
-PageValues foi excluída inicialmente até esclarecer sua construção e disponibilidade no momento da previsão. Essa decisão conservadora faz parte do protocolo dos dois candidatos.
+A variável `PageValues` ficou fora dos dois modelos devido à incerteza sobre sua disponibilidade no momento da previsão. Essa escolha reduz o risco de usar informações posteriores à compra.
 
 ## Protocolo de avaliação
 
-A métrica principal é **Average Precision (AP)**, calculada com as probabilidades da classe compra. Precision, recall, F1, ROC-AUC, acurácia e matriz de confusão estão disponíveis na função de avaliação para uso na avaliação final.
-
-Um classificador que sempre prevê ausência de compra alcança 84,53% de acurácia na base completa. Por isso, a seleção dos candidatos usa AP. A referência de AP de uma pontuação constante no desenvolvimento é aproximadamente 0,1548.
+Como apenas 15,47% das sessões terminaram em compra, um classificador que sempre previsse ausência de compra teria 84,53% de acurácia. Por isso, o estudo utiliza a **Average Precision (AP)** para comparar a capacidade dos modelos de colocar as sessões com compra entre as de maior probabilidade prevista. No conjunto de desenvolvimento, uma pontuação constante resulta em AP de aproximadamente 0,1548.
 
 | Partição | Sessões | Compras |
 |---|---:|---:|
 | Desenvolvimento | 9.864 | 1.527 |
 | Teste final | 2.466 | 381 |
 
-O split reserva aproximadamente 20% para teste, com semente 42. Havendo perfis repetidos, o primeiro fold de StratifiedGroupKFold com cinco folds define o teste. Na ausência de repetições, a função utiliza train_test_split estratificado.
+O conjunto de teste final reúne cerca de 20% das sessões. Como a base contém perfis repetidos, o código usa a primeira divisão do `StratifiedGroupKFold` com cinco folds e semente 42. Para bases sem repetições, utiliza `train_test_split` com estratificação.
 
-Dentro do desenvolvimento, a comparação materializa cinco folds uma única vez para ambos os candidatos. O hash das posições dos folds e o hash do dataset são registrados no MLflow.
-
-O limiar inicial é 0,50. A seleção apresentada usa exclusivamente validação no desenvolvimento. A comparação não carrega a partição de teste.
+A comparação dos dois candidatos utiliza os mesmos cinco folds do conjunto de desenvolvimento. O MLflow registra os hashes do dataset e dos índices de cada divisão. O limiar de 0,50 foi definido antes da avaliação no conjunto de teste.
 
 ### Resultados e escolha
 
@@ -141,14 +130,14 @@ O limiar inicial é 0,50. A seleção apresentada usa exclusivamente validação
 | Regressão logística | 0,3198 | 0,0193 |
 | Random Forest | **0,3728** | 0,0264 |
 
-O Random Forest foi selecionado pela maior AP média entre os dois candidatos avaliados. O ganho absoluto foi de aproximadamente 0,0531, equivalente a cerca de 16,6% sobre a regressão logística. Apresentou maior variação entre os folds. O desvio reportado descreve essa variação.
+O Random Forest foi selecionado por apresentar a maior AP média. O ganho sobre a regressão logística foi de 0,0531 ponto de AP (16,6%), com maior variação entre os folds.
 
 Configurações iniciais utilizadas:
 
 - Regressão logística com C=1, max_iter=1000 e random_state=42.
 - Random Forest com 200 árvores, min_samples_leaf=2, n_jobs=1 e random_state=42.
 
-O pipeline selecionado está registrado no MLflow como **online-shoppers-purchase**, **versão 1**, com alias **champion**. O registro foi originado da run random_forest, com critério maior_cv_ap_media.
+O Random Forest foi registrado no MLflow como `online-shoppers-purchase`. A primeira versão recebeu o alias `champion`.
 
 O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente definido como `random_forest`. Alterar o alias no Registry não atualiza esse parâmetro automaticamente.
 
@@ -164,6 +153,7 @@ O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente defini
 | src/dataset_split.py | Divisão reproduzível e agrupamento de perfis idênticos |
 | src/prepare_data.py | Preparação e persistência das partições |
 | src/model_trainer.py | Estimadores e métricas de classificação |
+| src/evaluate_final.py | Verificação do modelo congelado e avaliação no teste reservado |
 | src/train.py | Validação cruzada, treinamento e persistência |
 | src/main.py | CLI integrada a partir do CSV original |
 | src/tracking.py | Parâmetros, métricas, artefatos e modelo no MLflow |
@@ -180,8 +170,6 @@ O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente defini
 | models/ e results/ | Modelos, relatórios e comparação |
 | mlflow-data/ | Banco e artefatos do servidor MLflow local |
 
-A documentação de execução e as decisões principais estão centralizadas neste README.
-
 ## Ambiente de desenvolvimento local
 
 Pré-requisitos:
@@ -191,13 +179,13 @@ Pré-requisitos:
 - Docker disponível para a execução em container.
 - Credenciais válidas da conta AWS do laboratório para acessar o remoto S3.
 
-Após clonar o repositório, entre na pasta raiz e execute:
+A instalação das dependências é feita na raiz do repositório:
 
 ```bash
 uv sync --locked
 ```
 
-As dependências principais incluem as bibliotecas utilizadas pelo fluxo, como pandas, NumPy, Scikit-Learn, joblib, DVC com suporte S3 e MLflow. Ferramentas de desenvolvimento incluem pytest, Ruff e ipykernel. As versões resolvidas estão no uv.lock.
+O `uv.lock` fixa as versões das dependências de execução e desenvolvimento.
 
 Para registrar o kernel opcional dos notebooks:
 
@@ -221,9 +209,9 @@ export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
 export MLFLOW_EXPERIMENT_NAME=online-shoppers
 ```
 
-O .env.example serve como referência de configuração. A implementação de tracking descrita aqui utiliza o ambiente do processo. A criação de um arquivo .env, por si só, exige um carregador para disponibilizar seus valores ao Python.
+O arquivo `.env.example` mostra as variáveis disponíveis. O código lê o ambiente do processo, por isso é preciso exportar as variáveis no terminal ou usar um carregador de `.env`.
 
-Credenciais AWS permanecem no arquivo local ~/.aws/credentials-aline e são usadas pelo DVC. Elas não devem ser commitadas nem incorporadas à imagem Docker.
+As credenciais da AWS devem permanecer fora do repositório e da imagem Docker.
 
 ## DVC e armazenamento S3
 
@@ -237,7 +225,7 @@ A região configurada é us-east-1. O exemplo usa o perfil isolado `aline-academ
 
 ### Autenticação e recuperação
 
-No Learner Lab, inicie a sessão e obtenha as credenciais em AWS Details → AWS CLI → Show. Configure o arquivo `~/.aws/credentials-aline`:
+Com a sessão do Learner Lab ativa, as credenciais ficam disponíveis em **AWS Details → AWS CLI → Show**. O arquivo `~/.aws/credentials-aline` segue este formato:
 
 ```ini
 [aline-academy]
@@ -246,7 +234,7 @@ aws_secret_access_key=VALOR_DO_LABORATORIO
 aws_session_token=VALOR_DO_LABORATORIO
 ```
 
-Preserve outros perfis existentes. As credenciais são temporárias e precisam ser atualizadas quando expirarem ou forem substituídas.
+O perfil separado preserva as demais configurações locais. As credenciais são temporárias e precisam ser atualizadas quando expirarem ou forem substituídas.
 
 Em um clone novo:
 
@@ -260,7 +248,9 @@ uv run dvc pull
 
 O .dvc/config versionado contém o endereço do remoto. O .dvc/config.local contém a seleção do perfil local e permanece fora do Git.
 
-Para reproduzir sem acesso ao bucket, siga a seção [Reprodução pelo avaliador](#reprodução-pelo-avaliador).
+A recuperação do snapshot final foi validada em um clone limpo, sem cache local: `uv run --locked dvc pull` recuperou os seis artefatos declarados no `dvc.lock`, e `uv run --locked dvc status` confirmou que os dados e pipelines estão atualizados.
+
+As [instruções de reprodução](#como-reproduzir-o-projeto) permitem executar o projeto sem acesso ao bucket.
 
 ### Estágios
 
@@ -273,7 +263,7 @@ As partições preservam os atributos originais, o target, os tipos e os índice
 
 ### Executar e enviar
 
-Inicie o servidor MLflow descrito na próxima seção antes de executar o estágio train com tracking.
+O estágio `train` com tracking requer o servidor MLflow ativo, conforme descrito na próxima seção.
 
 ```bash
 uv run dvc repro
@@ -281,7 +271,7 @@ uv run dvc dag
 uv run dvc status
 ```
 
-Uma segunda execução sem mudanças deve reconhecer os estágios como atualizados. O DVC pode recuperar resultados do cache. Nesses casos, uma nova run MLflow é criada somente se o treinamento for efetivamente executado.
+Quando as entradas permanecem iguais, o DVC pode reutilizar as saídas do cache. O MLflow só cria uma nova execução quando há treinamento.
 
 Para executar novamente o treinamento e gerar uma nova run:
 
@@ -302,7 +292,7 @@ uv run dvc push
 uv run dvc status --cloud
 ```
 
-Versione o dvc.lock após mudanças intencionais no pipeline. O fluxo local com dados disponíveis pode executar sem uma sessão AWS ativa.
+Após mudanças intencionais no pipeline, o arquivo `dvc.lock` deve ser versionado. Com os dados disponíveis localmente, o fluxo pode ser executado sem uma sessão AWS ativa.
 
 ## MLflow Tracking e Model Registry
 
@@ -316,9 +306,9 @@ mkdir -p mlflow-data
 uv run mlflow server   --host 127.0.0.1   --port 5000   --backend-store-uri sqlite:///mlflow-data/mlflow.db   --artifacts-destination ./mlflow-data/artifacts
 ```
 
-Mantenha esse terminal aberto e acesse http://127.0.0.1:5000. Use a opção Model training para consultar os experimentos e o Model registry.
+Enquanto o servidor estiver em execução nesse terminal, a interface do [MLflow](http://127.0.0.1:5000) permite consultar os experimentos em **Model training** e os modelos em **Model registry**.
 
-SQLite guarda os registros de runs e do Registry. A pasta de artefatos armazena os modelos e arquivos associados. Preserve ambos para manter o histórico local.
+SQLite guarda os registros de runs e do Registry. A pasta de artefatos armazena os modelos e arquivos associados. A preservação do histórico local depende de ambos.
 
 ### Executar o treinamento por CLI
 
@@ -328,13 +318,13 @@ Para executar o fluxo integrado a partir do CSV, usando o baseline de regressão
 uv run python -m src.main   --dados data/raw/online_shoppers_intention.csv   --saida models/baseline
 ```
 
-A CLI integrada preserva a execução usada na validação Docker. Para ativar explicitamente o tracking a partir das partições preparadas:
+O comando a seguir treina o modelo com as partições preparadas e registra o experimento no MLflow:
 
 ```bash
 uv run python -m src.train   --dados data/processed   --saida models/execucao_mlflow   --modelo logistic_regression   --mlflow
 ```
 
-Cada execução na mesma pasta substitui seus artefatos locais. Use diretórios distintos para preservar execuções.
+Cada execução na mesma pasta substitui seus artefatos locais. Diretórios distintos preservam os resultados de cada execução.
 
 ### Comparar candidatos
 
@@ -355,7 +345,7 @@ Ficam registrados:
 - Pipeline completo, exemplo de entrada, assinatura, código src e dependências do modelo.
 - Arquivos pyproject.toml, uv.lock e dvc.lock disponíveis no início da execução.
 
-O dvc.lock copiado durante o treinamento representa o estado disponível naquele momento. O DVC atualiza o lock ao concluir os estágios. O commit final e o dvc.lock final são as referências para reproduzir o pipeline.
+O MLflow guarda a cópia do `dvc.lock` disponível no início do treino. Como o DVC atualiza esse arquivo ao concluir os estágios, a versão do Git é a referência para reproduzir o pipeline completo.
 
 ### Registrar o escolhido
 
@@ -367,7 +357,7 @@ uv run python -m src.register_model   --comparacao results/comparacao/comparacao
 
 O comando exige duas execuções concluídas com os mesmos hashes de dataset e folds. Para cada linha, confere a AP média, os hashes e o algoritmo com a execução do MLflow e verifica se o modelo pertence a ela. Uma divergência interrompe o registro antes da promoção. A maior AP média vence e a nova versão recebe o alias `champion`. Em empate, prevalece a primeira linha do CSV, que na comparação padrão corresponde à regressão logística.
 
-O resultado é salvo em results/registro_modelo.json. Reexecutar o registro cria outra versão e move o alias. A versão 1 registrada na execução documentada corresponde ao Random Forest.
+O comando salva os dados do registro em `results/registro_modelo.json`. Cada novo registro move o alias `champion` para a versão recém-criada.
 
 ### Carregar o modelo registrado
 
@@ -393,17 +383,30 @@ coluna_compra = list(modelo.classes_).index(1)
 print(probabilidades[:, coluna_compra])
 ```
 
-O alias aponta para a versão selecionada atualmente. Para recuperar uma versão específica, use models:/online-shoppers-purchase/1.
+O alias aponta para a versão selecionada atualmente. A URI `models:/online-shoppers-purchase/1` permite recuperar a primeira versão.
 
 ### Avaliação final
 
-Quando as decisões de modelagem estiverem encerradas, a avaliação no teste pode ser executada em uma saída separada:
+Após a seleção, o Random Forest treinado no Docker foi avaliado nas 2.466 sessões reservadas para teste. A configuração incluiu 200 árvores, no mínimo duas amostras por folha, semente 42 e limiar de 0,50. O arquivo gerado pelo DVC era idêntico ao do candidato vencedor. O [código de avaliação](src/evaluate_final.py) verifica os hashes do modelo, dos dados de teste e dos metadados da divisão antes de calcular as métricas, sem treinar novamente.
 
-```bash
-uv run python -m src.train   --dados data/processed   --saida models/avaliacao_final   --modelo random_forest   --mlflow   --avaliar-teste
-```
+| Métrica no teste | Resultado |
+|---|---:|
+| Average Precision | 0,3810 |
+| AP de referência constante | 0,1545 |
+| ROC-AUC | 0,7869 |
+| Precisão | 57,89% |
+| Recall | 5,77% |
+| F1 | 0,1050 |
+| Acurácia | 84,79% |
 
-O relatório passa a incluir metricas_teste. Essa execução ajusta um novo pipeline do algoritmo escolhido no desenvolvimento. O comando de registro continua selecionando as runs do CSV de comparação. Registre e documente deliberadamente qualquer nova versão que passe a ser a referência final.
+| Classe real | Previu sem compra | Previu compra |
+|---|---:|---:|
+| Sem compra | 2.069 | 16 |
+| Compra | 359 | 22 |
+
+Das 38 sessões classificadas como prováveis compras, 22 terminaram em compra. Ao mesmo tempo, 359 das 381 compras passaram despercebidas. Se a prioridade de uma campanha fosse alcançar mais compradores, seria necessário avaliar outros limiares no conjunto de desenvolvimento e validar a escolha em uma nova amostra independente.
+
+**Nota sobre o ambiente.** O treinamento direto no macOS gerou um arquivo de modelo com hash diferente. O S3 pode conter essa versão. A reprodução da avaliação final utiliza o Docker com `--avaliar-final`. Se algum hash divergir, a avaliação será interrompida.
 
 ## Docker
 
@@ -448,17 +451,15 @@ O .dockerignore restringe o contexto de build a código e arquivos de dependênc
 
 ### Pipeline DVC e MLflow com Docker Compose
 
-Com Docker Compose disponível, a porta 5000 livre e o CSV original recuperado no computador, execute na raiz do projeto
+A execução na raiz do projeto requer Docker Compose, a porta 5000 livre e o CSV original disponível localmente.
 
 ```bash
 bash scripts/validar_integracao.sh
 ```
 
-O script mostra a pasta temporária da execução. Ele copia as entradas para essa pasta e usa um cache DVC vazio. O download do S3 fica a cargo do computador. As credenciais AWS ficam fora dos containers. O treinamento preserva o dvc.lock e os resultados da pasta original.
+Essa opção usa o CSV local e uma pasta temporária com cache DVC vazio. O script executa os dois estágios, compara os modelos, registra o vencedor e verifica se consegue recuperá-lo após recriar o servidor. Os dados e o `dvc.lock` do repositório permanecem intactos.
 
-O script executa preprocess e train, repete o pipeline para conferir o reaproveitamento das saídas, compara os candidatos e registra o vencedor. Depois recria o servidor, recupera o champion, testa cinco previsões e executa o pytest. Cada repetição adiciona runs e uma versão ao Registry do projeto Compose aline-techchallenge2.
-
-Consulte [MLflow](http://127.0.0.1:5000) no navegador. O pipeline usa http://mlflow:5000 na rede interna. O banco e os artefatos persistem no volume do Compose, separado de mlflow-data/ do computador. Para parar o servidor preservando o volume, execute
+A interface do [MLflow](http://127.0.0.1:5000) fica disponível no navegador. O pipeline usa http://mlflow:5000 na rede interna. O banco e os artefatos persistem no volume do Compose, separado de mlflow-data/ do computador. O comando abaixo interrompe o servidor e preserva o volume.
 
 ```bash
 docker compose -p aline-techchallenge2 stop mlflow
@@ -472,35 +473,13 @@ uv run ruff check src tests
 uv run ruff format --check src tests
 ```
 
-A suíte inclui leitura, validação do contrato, conversão binária, pré-processamento, divisão dos dados, treinamento, persistência e integração MLflow.
+Os testes cobrem a integridade do download, a validação e a divisão dos dados, o pré-processamento, o treinamento e a persistência dos modelos. O teste de integração com o MLflow utiliza dados sintéticos e um banco SQLite temporário.
 
-O treinamento coordena a validação cruzada e a gravação dos resultados. O módulo de tracking recebe o pipeline treinado e registra os artefatos. A validação de dados separa estrutura, tipos, intervalos e categorias. O pré-processamento mantém a ordem dos transformadores numérico, categórico e booleano.
+O Ruff verifica a formatação, as importações e a compatibilidade com Python 3.12. O limite de complexidade ciclomática é 10 por função.
 
-O Ruff verifica complexidade ciclomática com limite 10 por função, imports, padrões de erro e sintaxe do Python 3.12. Na revisão de funções, a referência de 20 linhas considera a implementação, excluindo assinatura, docstring, comentários isolados e linhas vazias.
+## Versionamento e decisões técnicas
 
-O teste MLflow usa SQLite temporário e dados sintéticos. Verifica runs, folds compartilhados, seleção, alias e inferência pelo Registry, além da compatibilidade da chamada de treinamento sem servidor.
-
-## Recuperação em outro clone com acesso autorizado ao S3
-
-1. Instale o ambiente com uv sync --locked.
-2. Configure autorização válida para o remoto e execute dvc pull.
-3. Inicie o servidor MLflow local.
-4. Execute dvc repro. Para gerar novas runs quando houver cache, execute dvc repro --force --no-run-cache train.
-5. Execute src.compare_models e revise a tabela.
-6. Execute src.register_model e confira o alias.
-7. Execute a suíte de testes e a validação Docker.
-
-O dvc pull recupera somente os artefatos acompanhados pelo DVC. O banco e os artefatos do servidor MLflow local exigem preservação própria ou novas execuções para reconstruir o histórico.
-
-## Versionamento e decisões
-
-Versionar código, testes, notebook revisado, README, Dockerfile, scripts, arquivos de configuração, pyproject.toml, uv.lock, params.yaml, dvc.yaml, dvc.lock e os metadados .dvc.
-
-Manter fora do Git o ambiente virtual, credenciais, .env local, .dvc/config.local, cache DVC, banco MLflow e artefatos binários. Tabelas e relatórios selecionados podem ser versionados para documentar resultados.
-
-Para evitar a falha de descoberta encontrada na configuração inicial do DVC, o CSV original é ignorado com uma regra específica, como /data/raw/*.csv. Os metadados .dvc e seus diretórios devem permanecer acessíveis ao versionamento.
-
-Principais decisões:
+O Git mantém o código, as configurações, os relatórios e as referências do DVC. O DVC acompanha o CSV, as partições e os artefatos do treinamento. O histórico do MLflow fica no banco SQLite e no diretório de artefatos, separados do cache do DVC.
 
 | Decisão | Justificativa |
 |---|---|
@@ -514,10 +493,8 @@ Principais decisões:
 | MLflow local com SQLite | Rastrear runs e manter versões no Registry |
 | Alias champion | Identificar a versão escolhida |
 
-## Limitações e pendências de entrega
+## Limitações
 
-Os atributos resumem informações acumuladas ao longo da sessão. Uma aplicação durante a navegação exige atributos calculados apenas até o instante da previsão. A avaliação atual também não demonstra generalização temporal para períodos futuros.
+Os atributos resumem a sessão de navegação. Para usar o modelo enquanto o cliente ainda navega, seria necessário recalcular os atributos com os dados disponíveis até o instante da previsão.
 
-A escolha foi feita entre dois candidatos com configurações iniciais. A utilidade de negócio depende da ação associada à previsão e dos custos dos erros. Os resultados apresentados correspondem à validação cruzada no desenvolvimento.
-
-Antes da entrega, concluir a avaliação final, confirmar a URL original do Kaggle e acrescentar o link do vídeo STAR de até cinco minutos.
+O estudo comparou dois modelos com uma divisão estratificada dos dados. Ainda seria preciso testar o desempenho em períodos futuros e estimar o custo dos falsos positivos e negativos antes de recomendar uma ação comercial.
