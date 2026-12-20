@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 
 from .data_loader import carregar_dados
 from .data_validation import TARGET, converter_binario, validar_dados
@@ -23,7 +25,18 @@ def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]
     sessoes = X.assign(**{TARGET: y})
     desenvolvimento = sessoes.iloc[dev].copy()
     teste_final = sessoes.iloc[teste].copy()
-    metadados = {
+    return desenvolvimento, teste_final, _metadados(caminho, y, dev, teste, estrategia)
+
+
+def _metadados(
+    caminho: Path,
+    y: pd.Series,
+    dev: NDArray[np.intp],
+    teste: NDArray[np.intp],
+    estrategia: str,
+) -> dict:
+    """Documenta a origem e as posições exatas de cada partição."""
+    return {
         "dataset_sha256": hashlib.sha256(caminho.read_bytes()).hexdigest(),
         "semente": SEMENTE,
         "estrategia_split": estrategia,
@@ -36,7 +49,6 @@ def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]
         },
         "posicoes": {"desenvolvimento": dev.tolist(), "teste": teste.tolist()},
     }
-    return desenvolvimento, teste_final, metadados
 
 
 def salvar_particoes(caminho: Path, saida: Path) -> None:

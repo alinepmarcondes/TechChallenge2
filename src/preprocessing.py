@@ -44,6 +44,39 @@ def converter_booleanas(dados: pd.DataFrame) -> np.ndarray:
     return resultado.to_numpy(dtype=float, na_value=np.nan)
 
 
+def _imputar(estrategia: str, valor: str | None = None) -> SimpleImputer:
+    """Preserva inclusive colunas completamente ausentes em um fold."""
+    return SimpleImputer(
+        strategy=estrategia, fill_value=valor, keep_empty_features=True
+    )
+
+
+def _pipeline_numerico() -> Pipeline:
+    """Imputa pela mediana e padroniza os atributos."""
+    return Pipeline([("imputacao", _imputar("median")), ("escala", StandardScaler())])
+
+
+def _pipeline_categorico() -> Pipeline:
+    """Codifica categorias e aceita valores inéditos na inferência."""
+    return Pipeline(
+        [
+            ("conversao", FunctionTransformer(converter_categoricas)),
+            ("imputacao", _imputar("constant", "__AUSENTE__")),
+            ("codificacao", OneHotEncoder(handle_unknown="ignore")),
+        ]
+    )
+
+
+def _pipeline_booleano() -> Pipeline:
+    """Converte valores binários e imputa pela moda."""
+    return Pipeline(
+        [
+            ("conversao", FunctionTransformer(converter_booleanas)),
+            ("imputacao", _imputar("most_frequent")),
+        ]
+    )
+
+
 def criar_preprocessador() -> ColumnTransformer:
     """Cria o pré-processador sem ajustá-lo aos dados.
 
@@ -55,73 +88,11 @@ def criar_preprocessador() -> ColumnTransformer:
         O ajuste deve ocorrer apenas no treinamento. Em validação cruzada,
         este transformador deve integrar o Pipeline do modelo.
     """
-    pipeline_numerico = Pipeline(
-        steps=[
-            (
-                "imputacao",
-                SimpleImputer(
-                    strategy="median",
-                    keep_empty_features=True,
-                ),
-            ),
-            ("escala", StandardScaler()),
-        ]
-    )
-
-    pipeline_categorico = Pipeline(
-        steps=[
-            (
-                "conversao",
-                FunctionTransformer(converter_categoricas),
-            ),
-            (
-                "imputacao",
-                SimpleImputer(
-                    strategy="constant",
-                    fill_value="__AUSENTE__",
-                    keep_empty_features=True,
-                ),
-            ),
-            (
-                "codificacao",
-                OneHotEncoder(handle_unknown="ignore"),
-            ),
-        ]
-    )
-
-    pipeline_booleano = Pipeline(
-        steps=[
-            (
-                "conversao",
-                FunctionTransformer(converter_booleanas),
-            ),
-            (
-                "imputacao",
-                SimpleImputer(
-                    strategy="most_frequent",
-                    keep_empty_features=True,
-                ),
-            ),
-        ]
-    )
-
     return ColumnTransformer(
-        transformers=[
-            (
-                "numericas",
-                pipeline_numerico,
-                COLUNAS_NUMERICAS,
-            ),
-            (
-                "categoricas",
-                pipeline_categorico,
-                COLUNAS_CATEGORICAS,
-            ),
-            (
-                "booleanas",
-                pipeline_booleano,
-                COLUNAS_BOOLEANAS,
-            ),
+        [
+            ("numericas", _pipeline_numerico(), COLUNAS_NUMERICAS),
+            ("categoricas", _pipeline_categorico(), COLUNAS_CATEGORICAS),
+            ("booleanas", _pipeline_booleano(), COLUNAS_BOOLEANAS),
         ],
         remainder="drop",
     )
