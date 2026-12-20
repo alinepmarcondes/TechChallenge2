@@ -12,6 +12,8 @@ import pandas as pd
 from mlflow.models import infer_signature
 from sklearn.pipeline import Pipeline
 
+from .contracts import Execucao, Folds, Metadados, Relatorio
+
 
 def configurar_tracking() -> None:
     """Aplica a URI e o experimento configurados no ambiente."""
@@ -19,7 +21,7 @@ def configurar_tracking() -> None:
     mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "online-shoppers"))
 
 
-def identidade_folds(folds: tuple[str, list]) -> tuple[str, dict]:
+def identidade_folds(folds: Folds) -> tuple[str, dict[str, object]]:
     """Gera a identificação dos folds pelas posições no desenvolvimento."""
     conteudo = {
         "estrategia": folds[0],
@@ -32,7 +34,7 @@ def identidade_folds(folds: tuple[str, list]) -> tuple[str, dict]:
     return hashlib.sha256(texto.encode()).hexdigest(), conteudo
 
 
-def _registrar_parametros(relatorio: dict) -> None:
+def _registrar_parametros(relatorio: Relatorio) -> None:
     """Registra parâmetros do estimador e da avaliação."""
     mlflow.log_params(relatorio["parametros_modelo"])
     mlflow.log_params(
@@ -46,7 +48,7 @@ def _registrar_parametros(relatorio: dict) -> None:
     )
 
 
-def _registrar_metricas(relatorio: dict) -> None:
+def _registrar_metricas(relatorio: Relatorio) -> None:
     """Registra AP por fold e métricas finais quando disponíveis."""
     validacao = relatorio["validacao"]
     mlflow.log_metrics(
@@ -96,10 +98,10 @@ def registrar_execucao(
     run_id: str,
     pipeline: Pipeline,
     exemplo: pd.DataFrame,
-    metadados: dict,
-    folds: tuple[str, list],
-    relatorio: dict,
-) -> dict:
+    metadados: Metadados,
+    folds: Folds,
+    relatorio: Relatorio,
+) -> Execucao:
     """Associa resultados, partições e modelo à mesma execução."""
     folds_hash, folds_dict = identidade_folds(folds)
     mlflow.set_tags(

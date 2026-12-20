@@ -7,6 +7,7 @@ stages:
       - src/data_loader.py
       - src/data_validation.py
       - src/dataset_split.py
+      - src/contracts.py
       - src/__init__.py
       - pyproject.toml
       - uv.lock
@@ -28,6 +29,7 @@ stages:
       - src/preprocessing.py
       - src/data_validation.py
       - src/dataset_split.py
+      - src/contracts.py
       - src/__init__.py
       - pyproject.toml
       - uv.lock

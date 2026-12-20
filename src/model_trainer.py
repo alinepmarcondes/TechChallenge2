@@ -1,4 +1,4 @@
-"""Treina e avalia o baseline de compra por sessão."""
+"""Treina e avalia classificadores de compra por sessão."""
 
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -17,6 +17,7 @@ from sklearn.pipeline import Pipeline
 from .dataset_split import SEMENTE
 from .preprocessing import criar_preprocessador
 
+MODELOS = ("logistic_regression", "random_forest")
 LIMIAR = 0.50
 
 
@@ -27,7 +28,7 @@ def treinar_baseline(
     semente: int = SEMENTE,
     modelo: str = "logistic_regression",
 ) -> Pipeline:
-    """Ajusta o pré-processamento e a regressão logística juntos."""
+    """Ajusta o pré-processamento e o classificador selecionado juntos."""
     estimadores = {
         "logistic_regression": LogisticRegression(max_iter=1000, random_state=semente),
         "random_forest": RandomForestClassifier(

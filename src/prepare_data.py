@@ -6,16 +6,15 @@ import json
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
-from numpy.typing import NDArray
 
+from .contracts import Indices, Metadados
 from .data_loader import carregar_dados
 from .data_validation import TARGET, converter_binario, validar_dados
 from .dataset_split import FRACAO_TESTE, ORDEM_EDA, SEMENTE, dividir_sessoes
 
 
-def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, Metadados]:
     """Valida o CSV e divide sessões, preservando tipos, índices e ordem."""
     dados = carregar_dados(caminho)
     validar_dados(dados)
@@ -31,10 +30,10 @@ def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]
 def _metadados(
     caminho: Path,
     y: pd.Series,
-    dev: NDArray[np.intp],
-    teste: NDArray[np.intp],
+    dev: Indices,
+    teste: Indices,
     estrategia: str,
-) -> dict:
+) -> Metadados:
     """Documenta a origem e as posições exatas de cada partição."""
     return {
         "dataset_sha256": hashlib.sha256(caminho.read_bytes()).hexdigest(),

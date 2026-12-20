@@ -4,6 +4,7 @@ import argparse
 import json
 from contextlib import nullcontext
 from pathlib import Path
+from typing import cast
 
 import joblib
 import pandas as pd
@@ -16,11 +17,12 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 
 from . import tracking
+from .contracts import Folds, Metadados, Relatorio, Validacao
 from .data_validation import TARGET
-from .model_trainer import LIMIAR, avaliar_baseline, treinar_baseline
+from .model_trainer import LIMIAR, MODELOS, avaliar_baseline, treinar_baseline
 
 
-def criar_folds(X: pd.DataFrame, y: pd.Series, semente: int) -> tuple[str, list]:
+def criar_folds(X: pd.DataFrame, y: pd.Series, semente: int) -> Folds:
     """Materializa folds para compartilhar as mesmas posições entre candidatos."""
     grupos = pd.util.hash_pandas_object(X, index=False)
     if grupos.duplicated().any():
@@ -40,8 +42,8 @@ def validar_baseline(
     X: pd.DataFrame,
     y: pd.Series,
     semente: int,
-    folds: tuple[str, list] | None = None,
-) -> dict:
+    folds: Folds | None = None,
+) -> Validacao:
     """Avalia AP em cinco folds, mantendo perfis repetidos juntos."""
     estrategia, particoes = folds or criar_folds(X, y, semente)
     ap = cross_val_score(
@@ -63,14 +65,14 @@ def validar_baseline(
 
 def executar_treinamento(
     desenvolvimento: pd.DataFrame,
-    metadados: dict,
+    metadados: Metadados,
     saida: Path,
     teste: pd.DataFrame | None = None,
     *,
     modelo: str = "logistic_regression",
-    folds: tuple[str, list] | None = None,
+    folds: Folds | None = None,
     registrar_mlflow: bool = False,
-) -> dict:
+) -> Relatorio:
     """Executa o treino com tracking opcional, preservando os argumentos antigos."""
     X = desenvolvimento.loc[:, metadados["atributos"]]
     y = desenvolvimento[TARGET]
@@ -92,22 +94,23 @@ def executar_treinamento(
 def _montar_relatorio(
     pipeline: Pipeline,
     modelo: str,
-    metadados: dict,
-    validacao: dict,
+    metadados: Metadados,
+    validacao: Validacao,
     teste: pd.DataFrame | None,
-) -> dict:
+) -> Relatorio:
     """Inclui métricas de teste apenas quando a partição foi solicitada."""
-    relatorio = {
-        chave: valor for chave, valor in metadados.items() if chave != "posicoes"
-    }
-    relatorio.update(
+    campos = dict(metadados)
+    campos.pop("posicoes", None)
+    relatorio = cast(
+        Relatorio,
         {
+            **campos,
             "validacao": validacao,
             "modelo": modelo,
             "versoes": {"pandas": pd.__version__, "scikit_learn": sklearn.__version__},
             "limiar": LIMIAR,
             "parametros_modelo": pipeline.named_steps["modelo"].get_params(),
-        }
+        },
     )
     if teste is not None:
         relatorio["metricas_teste"] = avaliar_baseline(
@@ -116,7 +119,7 @@ def _montar_relatorio(
     return relatorio
 
 
-def _salvar_resultados(saida: Path, pipeline: Pipeline, relatorio: dict) -> None:
+def _salvar_resultados(saida: Path, pipeline: Pipeline, relatorio: Relatorio) -> None:
     """Persiste uma única versão do relatório local e no tracking."""
     saida.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, saida / "baseline.joblib")
@@ -127,7 +130,7 @@ def _salvar_resultados(saida: Path, pipeline: Pipeline, relatorio: dict) -> None
         tracking.registrar_relatorio(saida / "metricas.json")
 
 
-def carregar_desenvolvimento(dados: Path) -> tuple[pd.DataFrame, dict]:
+def carregar_desenvolvimento(dados: Path) -> tuple[pd.DataFrame, Metadados]:
     """Lê apenas os dados de desenvolvimento e as informações do split."""
     metadados = json.loads((dados / "split.json").read_text(encoding="utf-8"))
     return joblib.load(dados / "desenvolvimento.joblib"), metadados
@@ -141,7 +144,7 @@ def _argumentos() -> argparse.Namespace:
     parser.add_argument("--avaliar-teste", action="store_true")
     parser.add_argument(
         "--modelo",
-        choices=["logistic_regression", "random_forest"],
+        choices=MODELOS,
         default="logistic_regression",
     )
     parser.add_argument("--mlflow", action="store_true", help="Ativa o tracking")

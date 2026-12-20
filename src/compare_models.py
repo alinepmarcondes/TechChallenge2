@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from .contracts import Relatorio
 from .data_validation import TARGET
+from .model_trainer import MODELOS
 from .train import carregar_desenvolvimento, criar_folds, executar_treinamento
 
 
@@ -18,7 +20,7 @@ def comparar(dados: Path, saida: Path) -> pd.DataFrame:
         metadados["semente"],
     )
     linhas = []
-    for modelo in ["logistic_regression", "random_forest"]:
+    for modelo in MODELOS:
         relatorio = executar_treinamento(
             desenvolvimento,
             metadados,
@@ -28,6 +30,13 @@ def comparar(dados: Path, saida: Path) -> pd.DataFrame:
             registrar_mlflow=True,
         )
         linhas.append(_linha_comparacao(relatorio))
+    return _salvar_comparacao(linhas, saida)
+
+
+def _salvar_comparacao(
+    linhas: list[dict[str, str | float]], saida: Path
+) -> pd.DataFrame:
+    """Mantém a ordem dos candidatos em caso de empate."""
     tabela = pd.DataFrame(linhas).sort_values(
         "cv_ap_media", ascending=False, kind="stable"
     )
@@ -35,10 +44,10 @@ def comparar(dados: Path, saida: Path) -> pd.DataFrame:
     return tabela
 
 
-def _linha_comparacao(relatorio: dict) -> dict:
+def _linha_comparacao(relatorio: Relatorio) -> dict[str, str | float]:
     """Reúne métricas e referências da execução para o CSV."""
     validacao = relatorio["validacao"]
-    linha = {
+    linha: dict[str, str | float] = {
         "modelo": relatorio["modelo"],
         "cv_ap_media": validacao["average_precision_media"],
         "cv_ap_desvio": validacao["average_precision_desvio"],

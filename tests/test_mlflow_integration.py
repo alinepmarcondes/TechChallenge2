@@ -7,6 +7,7 @@ import joblib
 import mlflow.pyfunc
 import numpy as np
 import pandas as pd
+import pytest
 from mlflow import MlflowClient
 
 from src.compare_models import comparar
@@ -16,7 +17,7 @@ from src.train import criar_folds, executar_treinamento
 
 
 def test_comparacao_e_registry(
-    tmp_path: Path, monkeypatch, dados_validos: pd.DataFrame
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dados_validos: pd.DataFrame
 ) -> None:
     """Verifica duas runs, folds compartilhados e inferência pelo Registry."""
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path / 'tracking.db'}")
@@ -73,7 +74,7 @@ def test_folds_preservam_grupos() -> None:
 
 
 def test_chamada_original_funciona_sem_servidor(
-    tmp_path: Path, monkeypatch, dados_validos: pd.DataFrame
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dados_validos: pd.DataFrame
 ) -> None:
     """A chamada utilizada por src.main preserva o funcionamento sem tracking."""
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:1")
