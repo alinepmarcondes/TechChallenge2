@@ -1,22 +1,20 @@
 """Compara os dois candidatos nos mesmos folds e registra suas runs."""
 
 import argparse
-import json
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
-from .train import criar_folds, executar_treinamento
+from .data_validation import TARGET
+from .train import carregar_desenvolvimento, criar_folds, executar_treinamento
 
 
 def comparar(dados: Path, saida: Path) -> pd.DataFrame:
     """Executa os dois modelos somente no desenvolvimento."""
-    metadados = json.loads((dados / "split.json").read_text(encoding="utf-8"))
-    desenvolvimento = joblib.load(dados / "desenvolvimento.joblib")
+    desenvolvimento, metadados = carregar_desenvolvimento(dados)
     folds = criar_folds(
         desenvolvimento.loc[:, metadados["atributos"]],
-        desenvolvimento["Revenue"],
+        desenvolvimento[TARGET],
         metadados["semente"],
     )
     linhas = []
@@ -29,26 +27,31 @@ def comparar(dados: Path, saida: Path) -> pd.DataFrame:
             folds=folds,
             registrar_mlflow=True,
         )
-        validacao = relatorio["validacao"]
-        linha = {
-            "modelo": modelo,
-            "cv_ap_media": validacao["average_precision_media"],
-            "cv_ap_desvio": validacao["average_precision_desvio"],
-            "dataset_sha256": metadados["dataset_sha256"],
-            **relatorio["mlflow"],
-        }
-        linha.update(
-            {
-                f"fold_{i}": ap
-                for i, ap in enumerate(validacao["average_precision_por_fold"], start=1)
-            }
-        )
-        linhas.append(linha)
+        linhas.append(_linha_comparacao(relatorio))
     tabela = pd.DataFrame(linhas).sort_values(
         "cv_ap_media", ascending=False, kind="stable"
     )
     tabela.to_csv(saida / "comparacao.csv", index=False)
     return tabela
+
+
+def _linha_comparacao(relatorio: dict) -> dict:
+    """Reúne métricas e referências da execução para o CSV."""
+    validacao = relatorio["validacao"]
+    linha = {
+        "modelo": relatorio["modelo"],
+        "cv_ap_media": validacao["average_precision_media"],
+        "cv_ap_desvio": validacao["average_precision_desvio"],
+        "dataset_sha256": relatorio["dataset_sha256"],
+        **relatorio["mlflow"],
+    }
+    linha.update(
+        {
+            f"fold_{i}": ap
+            for i, ap in enumerate(validacao["average_precision_por_fold"], start=1)
+        }
+    )
+    return linha
 
 
 def main() -> None:

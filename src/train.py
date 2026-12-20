@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from contextlib import nullcontext
 from pathlib import Path
 
 import joblib
@@ -14,6 +15,7 @@ from sklearn.model_selection import (
 )
 from sklearn.pipeline import Pipeline
 
+from . import tracking
 from .data_validation import TARGET
 from .model_trainer import LIMIAR, avaliar_baseline, treinar_baseline
 
@@ -70,37 +72,37 @@ def executar_treinamento(
     registrar_mlflow: bool = False,
 ) -> dict:
     """Executa o treino com tracking opcional, preservando os argumentos antigos."""
-    if not registrar_mlflow:
-        return _treinar(desenvolvimento, metadados, saida, teste, modelo, folds)
-    from .tracking import executar_com_tracking
-
-    return executar_com_tracking(
-        desenvolvimento, metadados, saida, teste, modelo, folds
-    )
-
-
-def _treinar(
-    desenvolvimento: pd.DataFrame,
-    metadados: dict,
-    saida: Path,
-    teste: pd.DataFrame | None,
-    modelo: str,
-    folds: tuple[str, list] | None,
-) -> dict:
-    """Treina, registra a validação e salva o pipeline completo.
-
-    A avaliação do teste ocorre somente quando seu DataFrame é fornecido.
-    """
-    atributos = metadados["atributos"]
-    X, y = desenvolvimento.loc[:, atributos], desenvolvimento[TARGET]
+    X = desenvolvimento.loc[:, metadados["atributos"]]
+    y = desenvolvimento[TARGET]
     semente = metadados["semente"]
-    pipeline = treinar_baseline(X, y, semente=semente, modelo=modelo)
+    folds = folds or criar_folds(X, y, semente)
+    contexto = tracking.iniciar_run(modelo) if registrar_mlflow else nullcontext()
+    with contexto as run:
+        pipeline = treinar_baseline(X, y, semente=semente, modelo=modelo)
+        validacao = validar_baseline(pipeline, X, y, semente, folds)
+        relatorio = _montar_relatorio(pipeline, modelo, metadados, validacao, teste)
+        if run is not None:
+            relatorio["mlflow"] = tracking.registrar_execucao(
+                run.info.run_id, pipeline, X.head(5), metadados, folds, relatorio
+            )
+        _salvar_resultados(saida, pipeline, relatorio)
+    return relatorio
+
+
+def _montar_relatorio(
+    pipeline: Pipeline,
+    modelo: str,
+    metadados: dict,
+    validacao: dict,
+    teste: pd.DataFrame | None,
+) -> dict:
+    """Inclui métricas de teste apenas quando a partição foi solicitada."""
     relatorio = {
         chave: valor for chave, valor in metadados.items() if chave != "posicoes"
     }
     relatorio.update(
         {
-            "validacao": validar_baseline(pipeline, X, y, semente, folds),
+            "validacao": validacao,
             "modelo": modelo,
             "versoes": {"pandas": pd.__version__, "scikit_learn": sklearn.__version__},
             "limiar": LIMIAR,
@@ -109,18 +111,30 @@ def _treinar(
     )
     if teste is not None:
         relatorio["metricas_teste"] = avaliar_baseline(
-            pipeline, teste.loc[:, atributos], teste[TARGET]
+            pipeline, teste.loc[:, metadados["atributos"]], teste[TARGET]
         )
+    return relatorio
+
+
+def _salvar_resultados(saida: Path, pipeline: Pipeline, relatorio: dict) -> None:
+    """Persiste uma única versão do relatório local e no tracking."""
     saida.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, saida / "baseline.joblib")
     (saida / "metricas.json").write_text(
         json.dumps(relatorio, indent=2) + "\n", encoding="utf-8"
     )
-    return relatorio
+    if "mlflow" in relatorio:
+        tracking.registrar_relatorio(saida / "metricas.json")
 
 
-def main() -> None:
-    """Carrega partições produzidas localmente e executa o treinamento."""
+def carregar_desenvolvimento(dados: Path) -> tuple[pd.DataFrame, dict]:
+    """Lê apenas os dados de desenvolvimento e as informações do split."""
+    metadados = json.loads((dados / "split.json").read_text(encoding="utf-8"))
+    return joblib.load(dados / "desenvolvimento.joblib"), metadados
+
+
+def _argumentos() -> argparse.Namespace:
+    """Interpreta os parâmetros de treinamento."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dados", type=Path, required=True)
     parser.add_argument("--saida", type=Path, required=True)
@@ -131,9 +145,13 @@ def main() -> None:
         default="logistic_regression",
     )
     parser.add_argument("--mlflow", action="store_true", help="Ativa o tracking")
-    args = parser.parse_args()
-    metadados = json.loads((args.dados / "split.json").read_text(encoding="utf-8"))
-    desenvolvimento = joblib.load(args.dados / "desenvolvimento.joblib")
+    return parser.parse_args()
+
+
+def main() -> None:
+    """Treina a partir das partições preparadas."""
+    args = _argumentos()
+    desenvolvimento, metadados = carregar_desenvolvimento(args.dados)
     teste = joblib.load(args.dados / "teste.joblib") if args.avaliar_teste else None
     executar_treinamento(
         desenvolvimento,
