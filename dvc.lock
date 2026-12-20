@@ -103,9 +103,9 @@ stages:
     outs:
     - path: models/dvc/baseline.joblib
       hash: md5
-      md5: c13e349345edb9527f1ecb17f207171d
-      size: 31614267
+      md5: 77478ebaa6ca4a1aa4ea9a367cf38bc0
+      size: 31589627
     - path: models/dvc/metricas.json
       hash: md5
-      md5: 90833e411fcc81b8eee2ec31d11ba4c4
-      size: 1997
+      md5: cc4f40e9beb7a09226c73b55c35e4f5d
+      size: 1993
