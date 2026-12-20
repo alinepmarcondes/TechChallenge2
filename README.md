@@ -16,7 +16,7 @@ O projeto aplica práticas de Engenharia de Machine Learning com código modular
 | Pipeline DVC de preparação e treinamento | Implementado |
 | MLflow Tracking e comparação de candidatos | Executados |
 | Model Registry | Random Forest registrado, versão 1, alias champion |
-| Integração completa de Docker, DVC e MLflow | Validação consolidada pendente |
+| Integração de Docker, DVC e MLflow | Validada com CSV local, cache vazio e persistência do Registry |
 | Acesso do avaliador ao remoto e aos registros MLflow | Estratégia de disponibilização pendente |
 | Avaliação final no conjunto de teste | Pendente |
 | Vídeo STAR e revisão final da entrega | Pendentes |
@@ -111,7 +111,7 @@ Configurações iniciais utilizadas:
 
 O pipeline selecionado está registrado no MLflow como **online-shoppers-purchase**, **versão 1**, com alias **champion**. O registro foi originado da run random_forest, com critério maior_cv_ap_media.
 
-O estágio train do DVC utiliza o algoritmo indicado em params.yaml. O registro do Random Forest no Registry não altera esse parâmetro automaticamente. No arquivo inicialmente entregue, train.modelo é logistic_regression. Para reproduzir o treinamento do candidato selecionado pelo DVC, configure random_forest antes de executar o pipeline.
+O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente definido como `random_forest`. Alterar o alias no Registry não atualiza esse parâmetro automaticamente.
 
 ## Organização e responsabilidades
 
@@ -403,7 +403,23 @@ O script constrói a imagem, verifica a CLI, executa o treinamento e usa um segu
 
 O .dockerignore restringe o contexto de build a código e arquivos de dependências. Dados e artefatos entram pelas montagens de execução.
 
-A validação Docker atual cobre a CLI integrada de treinamento. A execução consolidada de DVC e MLflow dentro de containers é uma atividade de integração pendente. O endereço 127.0.0.1 dentro de um container aponta para o próprio container.
+### Pipeline DVC e MLflow com Docker Compose
+
+Com Docker Compose disponível, a porta 5000 livre e o CSV original recuperado no computador, execute na raiz do projeto
+
+```bash
+bash scripts/validar_integracao.sh
+```
+
+O script mostra a pasta temporária da execução. Ele copia as entradas para essa pasta e usa um cache DVC vazio. O download do S3 fica a cargo do computador. As credenciais AWS ficam fora dos containers. O treinamento preserva o dvc.lock e os resultados da pasta original.
+
+O script executa preprocess e train, repete o pipeline para conferir o reaproveitamento das saídas, compara os candidatos e registra o vencedor. Depois recria o servidor, recupera o champion, testa cinco previsões e executa o pytest. Cada repetição adiciona runs e uma versão ao Registry do projeto Compose aline-techchallenge2.
+
+Consulte [MLflow](http://127.0.0.1:5000) no navegador. O pipeline usa http://mlflow:5000 na rede interna. O banco e os artefatos persistem no volume do Compose, separado de mlflow-data/ do computador. Para parar o servidor preservando o volume, execute
+
+```bash
+docker compose -p aline-techchallenge2 stop mlflow
+```
 
 ## Testes e qualidade
 
@@ -459,4 +475,4 @@ Os atributos resumem informações acumuladas ao longo da sessão. Uma aplicaç�
 
 A escolha foi feita entre dois candidatos com configurações iniciais. A utilidade de negócio depende da ação associada à previsão e dos custos dos erros. Os resultados apresentados correspondem à validação cruzada no desenvolvimento.
 
-Antes da entrega, concluir a avaliação final, validar instalação limpa e integração completa, definir a recuperação dos dados pelo avaliador, documentar a origem exata do dataset e acrescentar o link do vídeo STAR de até cinco minutos.
+Antes da entrega, concluir a avaliação final, definir a recuperação dos dados pelo avaliador, documentar a origem exata do dataset e acrescentar o link do vídeo STAR de até cinco minutos.

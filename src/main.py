@@ -13,13 +13,16 @@ def main() -> None:
     parser.add_argument("--dados", type=Path, required=True, help="CSV das sessões")
     parser.add_argument("--saida", type=Path, required=True, help="Diretório de saída")
     parser.add_argument(
-        "--avaliar-teste", action="store_true",
+        "--avaliar-teste",
+        action="store_true",
         help="Calcula métricas no teste reservado para a avaliação final",
     )
     args = parser.parse_args()
     desenvolvimento, teste, metadados = preparar_particoes(args.dados)
     executar_treinamento(
-        desenvolvimento, metadados, args.saida,
+        desenvolvimento,
+        metadados,
+        args.saida,
         teste=teste if args.avaliar_teste else None,
     )
     print(f"Pipeline e relatório salvos em {args.saida}")

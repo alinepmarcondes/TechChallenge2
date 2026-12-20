@@ -16,8 +16,6 @@ def carregar_dados(caminho: Path) -> pd.DataFrame:
         FileNotFoundError: Se o caminho não apontar para um arquivo.
     """
     if not caminho.is_file():
-        raise FileNotFoundError(
-            f"Arquivo de dados não encontrado: {caminho}"
-        )
+        raise FileNotFoundError(f"Arquivo de dados não encontrado: {caminho}")
 
     return pd.read_csv(caminho)

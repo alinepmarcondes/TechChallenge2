@@ -71,14 +71,11 @@ def converter_binario(
     if valores_invalidos.any():
         valores = serie.loc[valores_invalidos].unique().tolist()
         raise ValueError(
-            f"A coluna '{serie.name}' contém valores binários inválidos: "
-            f"{valores}"
+            f"A coluna '{serie.name}' contém valores binários inválidos: {valores}"
         )
 
     if not permitir_ausentes and serie.isna().any():
-        raise ValueError(
-            f"A coluna '{serie.name}' contém valores ausentes."
-        )
+        raise ValueError(f"A coluna '{serie.name}' contém valores ausentes.")
 
     return convertida.astype("Int64")
 
@@ -118,35 +115,25 @@ def validar_dados(
         serie = dados[coluna]
 
         if not is_numeric_dtype(serie):
-            raise ValueError(
-                f"A coluna '{coluna}' deve possuir tipo numérico."
-            )
+            raise ValueError(f"A coluna '{coluna}' deve possuir tipo numérico.")
 
         valores = serie.dropna().to_numpy(dtype=float)
 
         if not np.isfinite(valores).all():
-            raise ValueError(
-                f"A coluna '{coluna}' contém valores infinitos."
-            )
+            raise ValueError(f"A coluna '{coluna}' contém valores infinitos.")
 
         if (valores < 0).any():
-            raise ValueError(
-                f"A coluna '{coluna}' contém valores negativos."
-            )
+            raise ValueError(f"A coluna '{coluna}' contém valores negativos.")
 
     for coluna in ["BounceRates", "ExitRates", "SpecialDay"]:
         if dados[coluna].dropna().gt(1).any():
-            raise ValueError(
-                f"A coluna '{coluna}' deve conter valores entre 0 e 1."
-            )
+            raise ValueError(f"A coluna '{coluna}' deve conter valores entre 0 e 1.")
 
     for coluna in COLUNAS_CATEGORICAS:
         valores = dados[coluna].dropna().astype("string")
 
         if valores.str.strip().eq("").any():
-            raise ValueError(
-                f"A coluna '{coluna}' contém categorias vazias."
-            )
+            raise ValueError(f"A coluna '{coluna}' contém categorias vazias.")
 
     converter_binario(
         dados["Weekend"],

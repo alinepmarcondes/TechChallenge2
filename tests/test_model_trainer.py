@@ -22,7 +22,9 @@ def test_pipeline_recarregado_preserva_probabilidades(
     recarregado = joblib.load(caminho)
 
     np.testing.assert_allclose(recarregado.predict_proba(X), pipeline.predict_proba(X))
-    assert sum(map(sum, avaliar_baseline(recarregado, X, y)["matriz_confusao"])) == len(y)
+    assert sum(map(sum, avaliar_baseline(recarregado, X, y)["matriz_confusao"])) == len(
+        y
+    )
 
 
 def test_split_reproduzivel_mantem_perfis_juntos() -> None:
