@@ -8,12 +8,13 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
+from .contracts import Indices, Metadados
 from .data_loader import carregar_dados
 from .data_validation import TARGET, converter_binario, validar_dados
 from .dataset_split import FRACAO_TESTE, ORDEM_EDA, SEMENTE, dividir_sessoes
 
 
-def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, Metadados]:
     """Valida o CSV e divide sessões, preservando tipos, índices e ordem."""
     dados = carregar_dados(caminho)
     validar_dados(dados)
@@ -23,7 +24,18 @@ def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]
     sessoes = X.assign(**{TARGET: y})
     desenvolvimento = sessoes.iloc[dev].copy()
     teste_final = sessoes.iloc[teste].copy()
-    metadados = {
+    return desenvolvimento, teste_final, _metadados(caminho, y, dev, teste, estrategia)
+
+
+def _metadados(
+    caminho: Path,
+    y: pd.Series,
+    dev: Indices,
+    teste: Indices,
+    estrategia: str,
+) -> Metadados:
+    """Documenta a origem e as posições exatas de cada partição."""
+    return {
         "dataset_sha256": hashlib.sha256(caminho.read_bytes()).hexdigest(),
         "semente": SEMENTE,
         "estrategia_split": estrategia,
@@ -36,7 +48,6 @@ def preparar_particoes(caminho: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]
         },
         "posicoes": {"desenvolvimento": dev.tolist(), "teste": teste.tolist()},
     }
-    return desenvolvimento, teste_final, metadados
 
 
 def salvar_particoes(caminho: Path, saida: Path) -> None:

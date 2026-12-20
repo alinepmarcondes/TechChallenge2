@@ -6,11 +6,13 @@ import os
 from importlib.metadata import version
 from pathlib import Path
 
-import joblib
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 from mlflow.models import infer_signature
+from sklearn.pipeline import Pipeline
+
+from .contracts import Execucao, Folds, Metadados, Relatorio
 
 
 def configurar_tracking() -> None:
@@ -19,7 +21,7 @@ def configurar_tracking() -> None:
     mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "online-shoppers"))
 
 
-def identidade_folds(folds: tuple[str, list]) -> tuple[str, dict]:
+def identidade_folds(folds: Folds) -> tuple[str, dict[str, object]]:
     """Gera a identificação dos folds pelas posições no desenvolvimento."""
     conteudo = {
         "estrategia": folds[0],
@@ -32,8 +34,8 @@ def identidade_folds(folds: tuple[str, list]) -> tuple[str, dict]:
     return hashlib.sha256(texto.encode()).hexdigest(), conteudo
 
 
-def registrar_resultados(relatorio: dict, saida: Path) -> None:
-    """Registra parâmetros, AP de validação e o relatório completo."""
+def _registrar_parametros(relatorio: Relatorio) -> None:
+    """Registra parâmetros do estimador e da avaliação."""
     mlflow.log_params(relatorio["parametros_modelo"])
     mlflow.log_params(
         {
@@ -44,6 +46,10 @@ def registrar_resultados(relatorio: dict, saida: Path) -> None:
             "limiar": relatorio["limiar"],
         }
     )
+
+
+def _registrar_metricas(relatorio: Relatorio) -> None:
+    """Registra AP por fold e métricas finais quando disponíveis."""
     validacao = relatorio["validacao"]
     mlflow.log_metrics(
         {
@@ -64,59 +70,58 @@ def registrar_resultados(relatorio: dict, saida: Path) -> None:
         )
 
 
-def executar_com_tracking(
-    desenvolvimento: pd.DataFrame,
-    metadados: dict,
-    saida: Path,
-    teste: pd.DataFrame | None,
-    modelo: str,
-    folds: tuple[str, list] | None,
-) -> dict:
-    """Envolve treinamento e logging em uma única run."""
-    from .train import _treinar, criar_folds
-
+def iniciar_run(modelo: str) -> mlflow.ActiveRun:
+    """Abre a execução que acompanha o ciclo de treino."""
     configurar_tracking()
-    X = desenvolvimento.loc[:, metadados["atributos"]]
-    y = desenvolvimento["Revenue"]
-    folds = folds or criar_folds(X, y, metadados["semente"])
+    return mlflow.start_run(run_name=modelo)
+
+
+def _registrar_pipeline(pipeline: Pipeline, exemplo: pd.DataFrame) -> str:
+    """Salva o estimador com assinatura de probabilidades e dependências."""
+    info = mlflow.sklearn.log_model(
+        sk_model=pipeline,
+        name="pipeline",
+        serialization_format="cloudpickle",
+        pyfunc_predict_fn="predict_proba",
+        signature=infer_signature(exemplo, pipeline.predict_proba(exemplo)),
+        input_example=exemplo,
+        code_paths=[str(Path(__file__).resolve().parent)],
+        pip_requirements=[
+            f"{nome}=={version(nome)}"
+            for nome in ["scikit-learn", "pandas", "numpy", "joblib", "cloudpickle"]
+        ],
+    )
+    return info.model_uri
+
+
+def registrar_execucao(
+    run_id: str,
+    pipeline: Pipeline,
+    exemplo: pd.DataFrame,
+    metadados: Metadados,
+    folds: Folds,
+    relatorio: Relatorio,
+) -> Execucao:
+    """Associa resultados, partições e modelo à mesma execução."""
     folds_hash, folds_dict = identidade_folds(folds)
-    with mlflow.start_run(run_name=modelo) as run:
-        mlflow.set_tags(
-            {
-                "dataset_sha256": metadados["dataset_sha256"],
-                "folds_sha256": folds_hash,
-                "selecao": "average_precision_validacao_cruzada",
-            }
-        )
-        mlflow.log_dict(metadados, "dados/split.json")
-        mlflow.log_dict(folds_dict, "dados/folds.json")
-        relatorio = _treinar(desenvolvimento, metadados, saida, teste, modelo, folds)
-        registrar_resultados(relatorio, saida)
-        pipeline = joblib.load(saida / "baseline.joblib")
-        exemplo = X.head(5)
-        info = mlflow.sklearn.log_model(
-            sk_model=pipeline,
-            name="pipeline",
-            serialization_format="cloudpickle",
-            pyfunc_predict_fn="predict_proba",
-            signature=infer_signature(exemplo, pipeline.predict_proba(exemplo)),
-            input_example=exemplo,
-            code_paths=[str(Path(__file__).resolve().parent)],
-            pip_requirements=[
-                f"{nome}=={version(nome)}"
-                for nome in ["scikit-learn", "pandas", "numpy", "joblib", "cloudpickle"]
-            ],
-        )
-        for arquivo in ["pyproject.toml", "uv.lock", "dvc.lock"]:
-            if Path(arquivo).is_file():
-                mlflow.log_artifact(arquivo, artifact_path="reproducao")
-        relatorio["mlflow"] = {
-            "run_id": run.info.run_id,
-            "model_uri": info.model_uri,
+    mlflow.set_tags(
+        {
+            "dataset_sha256": metadados["dataset_sha256"],
             "folds_sha256": folds_hash,
+            "selecao": "average_precision_validacao_cruzada",
         }
-        (saida / "metricas.json").write_text(
-            json.dumps(relatorio, indent=2) + "\n", encoding="utf-8"
-        )
-        mlflow.log_artifact(str(saida / "metricas.json"), artifact_path="relatorios")
-    return relatorio
+    )
+    mlflow.log_dict(metadados, "dados/split.json")
+    mlflow.log_dict(folds_dict, "dados/folds.json")
+    _registrar_parametros(relatorio)
+    _registrar_metricas(relatorio)
+    uri = _registrar_pipeline(pipeline, exemplo)
+    for arquivo in ["pyproject.toml", "uv.lock", "dvc.lock"]:
+        if Path(arquivo).is_file():
+            mlflow.log_artifact(arquivo, artifact_path="reproducao")
+    return {"run_id": run_id, "model_uri": uri, "folds_sha256": folds_hash}
+
+
+def registrar_relatorio(caminho: Path) -> None:
+    """Anexa o relatório final com os identificadores da execução."""
+    mlflow.log_artifact(str(caminho), artifact_path="relatorios")

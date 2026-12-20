@@ -118,6 +118,7 @@ O estágio `train` do DVC usa `train.modelo` de `params.yaml`, atualmente defini
 | Caminho | Responsabilidade |
 |---|---|
 | notebooks/01_eda.ipynb | Exploração, diagnóstico e justificativas metodológicas |
+| src/contracts.py | Tipos de partições, folds, métricas e referências de execução |
 | src/data_loader.py | Leitura do CSV |
 | src/data_validation.py | Contrato dos dados e conversão binária |
 | src/preprocessing.py | Construção das transformações do Scikit-Learn |
@@ -322,7 +323,7 @@ Após revisar a tabela:
 uv run python -m src.register_model   --comparacao results/comparacao/comparacao.csv   --nome online-shoppers-purchase
 ```
 
-O comando verifica a coincidência de dataset e folds, seleciona a maior AP média, registra o pipeline e associa champion à nova versão. Em empate exato, preserva a ordem da comparação, favorecendo a regressão logística.
+O comando exige duas execuções concluídas com os mesmos hashes de dataset e folds. Para cada linha, confere a AP média, os hashes e o algoritmo com a execução do MLflow e verifica se o modelo pertence a ela. Uma divergência interrompe o registro antes da promoção. A maior AP média vence e a nova versão recebe o alias `champion`. Em empate, prevalece a primeira linha do CSV, que na comparação padrão corresponde à regressão logística.
 
 O resultado é salvo em results/registro_modelo.json. Reexecutar o registro cria outra versão e move o alias. A versão 1 registrada na execução documentada corresponde ao Random Forest.
 
@@ -430,6 +431,10 @@ uv run ruff format --check src tests
 ```
 
 A suíte inclui leitura, validação do contrato, conversão binária, pré-processamento, divisão dos dados, treinamento, persistência e integração MLflow.
+
+O treinamento coordena a validação cruzada e a gravação dos resultados. O módulo de tracking recebe o pipeline treinado e registra os artefatos. A validação de dados separa estrutura, tipos, intervalos e categorias. O pré-processamento mantém a ordem dos transformadores numérico, categórico e booleano.
+
+O Ruff verifica complexidade ciclomática com limite 10 por função, imports, padrões de erro e sintaxe do Python 3.12. Na revisão de funções, a referência de 20 linhas considera a implementação, excluindo assinatura, docstring, comentários isolados e linhas vazias.
 
 O teste MLflow usa SQLite temporário e dados sintéticos. Verifica runs, folds compartilhados, seleção, alias e inferência pelo Registry, além da compatibilidade da chamada de treinamento sem servidor.
 

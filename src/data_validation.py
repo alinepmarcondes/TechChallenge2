@@ -95,6 +95,21 @@ def validar_dados(
         ValueError: Se os dados estiverem vazios, tiverem colunas ausentes,
             nomes duplicados ou valores incompatíveis com o contrato.
     """
+    _validar_estrutura(dados, exigir_target)
+    _validar_numericas(dados)
+    _validar_intervalos(dados)
+    _validar_categoricas(dados)
+    converter_binario(
+        dados["Weekend"],
+        permitir_ausentes=True,
+    )
+
+    if exigir_target:
+        converter_binario(dados[TARGET]).astype("int64")
+
+
+def _validar_estrutura(dados: pd.DataFrame, exigir_target: bool) -> None:
+    """Confere presença e unicidade das colunas obrigatórias."""
     if dados.empty:
         raise ValueError("O conjunto de dados está vazio.")
 
@@ -111,6 +126,9 @@ def validar_dados(
     if ausentes:
         raise ValueError(f"Colunas obrigatórias ausentes: {ausentes}")
 
+
+def _validar_numericas(dados: pd.DataFrame) -> None:
+    """Aceita números finitos não negativos e ausências imputáveis."""
     for coluna in COLUNAS_NUMERICAS:
         serie = dados[coluna]
 
@@ -125,20 +143,18 @@ def validar_dados(
         if (valores < 0).any():
             raise ValueError(f"A coluna '{coluna}' contém valores negativos.")
 
+
+def _validar_intervalos(dados: pd.DataFrame) -> None:
+    """Limita taxas e proximidade de datas especiais ao intervalo unitário."""
     for coluna in ["BounceRates", "ExitRates", "SpecialDay"]:
         if dados[coluna].dropna().gt(1).any():
             raise ValueError(f"A coluna '{coluna}' deve conter valores entre 0 e 1.")
 
+
+def _validar_categoricas(dados: pd.DataFrame) -> None:
+    """Rejeita categorias compostas apenas por espaços."""
     for coluna in COLUNAS_CATEGORICAS:
         valores = dados[coluna].dropna().astype("string")
 
         if valores.str.strip().eq("").any():
             raise ValueError(f"A coluna '{coluna}' contém categorias vazias.")
-
-    converter_binario(
-        dados["Weekend"],
-        permitir_ausentes=True,
-    )
-
-    if exigir_target:
-        converter_binario(dados[TARGET]).astype("int64")
