@@ -6,9 +6,40 @@ O **Random Forest** obteve a maior Average Precision (AP) na validação cruzada
 
 O DVC versiona os dados e organiza o pipeline, o MLflow registra os experimentos e o modelo escolhido, e o Docker Compose permite reproduzir o ambiente.
 
+## Vídeo da entrega
+
+[**Assistir à demonstração do projeto no Google Drive**](https://drive.google.com/file/d/1IUn6hYkq4yfITDyX3lgdec7Yq7YU6I6x/view?usp=sharing)
+
+Apresentação de aproximadamente 4min25s, organizada pelo método STAR, com o contexto do problema, as decisões de implementação, a demonstração do pipeline e os resultados obtidos.
+
+## Sumário
+
+- [Vídeo da entrega](#vídeo-da-entrega)
+- [Como reproduzir o projeto](#como-reproduzir-o-projeto)
+- [Dados](#dados)
+- [Protocolo de avaliação](#protocolo-de-avaliação)
+- [Organização e responsabilidades](#organização-e-responsabilidades)
+- [Ambiente de desenvolvimento local](#ambiente-de-desenvolvimento-local)
+- [DVC e armazenamento S3](#dvc-e-armazenamento-s3)
+- [MLflow Tracking e Model Registry](#mlflow-tracking-e-model-registry)
+- [Avaliação final](#avaliação-final)
+- [Docker](#docker)
+- [Testes e qualidade](#testes-e-qualidade)
+- [Versionamento e decisões técnicas](#versionamento-e-decisões-técnicas)
+- [Limitações](#limitações)
+
 ## Como reproduzir o projeto
 
-A execução requer Git, Bash, Docker em execução, Docker Compose v2 ou superior, acesso à internet e a porta 15000 livre. Os comandos abaixo são alternativas e devem ser executados na raiz do repositório.
+A execução requer Git, Bash, Docker em execução, Docker Compose v2 ou superior, acesso à internet e a porta 15000 livre.
+
+Clone o repositório e entre na pasta do projeto:
+
+```bash
+git clone https://github.com/alinepmarcondes/TechChallenge2.git
+cd TechChallenge2
+```
+
+Os comandos de reprodução abaixo são alternativas e devem ser executados na raiz do repositório.
 
 **Para treinar e comparar os modelos:**
 
@@ -406,7 +437,7 @@ Após a seleção, o Random Forest treinado no Docker foi avaliado nas 2.466 ses
 
 Das 38 sessões classificadas como prováveis compras, 22 terminaram em compra. Ao mesmo tempo, 359 das 381 compras passaram despercebidas. Se a prioridade de uma campanha fosse alcançar mais compradores, seria necessário avaliar outros limiares no conjunto de desenvolvimento e validar a escolha em uma nova amostra independente.
 
-**Nota sobre o ambiente.** O treinamento direto no macOS gerou um arquivo de modelo com hash diferente. O S3 pode conter essa versão. A reprodução da avaliação final utiliza o Docker com `--avaliar-final`. Se algum hash divergir, a avaliação será interrompida.
+**Referência da avaliação final.** Os hashes e resultados publicados correspondem ao treinamento no ambiente Docker. Para reproduzi-los, utilize `bash scripts/reproduzir_projeto.sh --avaliar-final`. Arquivos gerados em outros ambientes podem apresentar diferenças na serialização; a avaliação interrompe a execução se os hashes divergirem. A recuperação do S3 é um fluxo separado e não substitui essa verificação da referência Docker.
 
 ## Docker
 
