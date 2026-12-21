@@ -16,7 +16,7 @@ case "${1:-}" in
     ;;
   *) echo "Uso: bash scripts/validar_integracao.sh [--uci]" >&2; exit 2 ;;
 esac
-work=$(mktemp -d /tmp/aline-pipeline.XXXXXXXX)
+work=$(mktemp -d "$HOME/aline-pipeline.XXXXXXXX")
 echo "Execução isolada em $work"
 # Copia apenas entradas do pipeline, sem o cache, credenciais ou resultados locais.
 tar -cf - Dockerfile .dockerignore compose.yaml pyproject.toml uv.lock dvc.lock dvc.yaml \
