@@ -10,8 +10,6 @@ O DVC versiona os dados e organiza o pipeline, o MLflow registra os experimentos
 
 [**Assistir à demonstração do projeto no Google Drive**](https://drive.google.com/file/d/1IUn6hYkq4yfITDyX3lgdec7Yq7YU6I6x/view?usp=sharing)
 
-Apresentação de aproximadamente 4min25s, organizada pelo método STAR, com o contexto do problema, as decisões de implementação, a demonstração do pipeline e os resultados obtidos.
-
 ## Sumário
 
 - [Vídeo da entrega](#vídeo-da-entrega)
